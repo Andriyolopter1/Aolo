@@ -30,6 +30,8 @@ const DEFAULT_DATA = {
     offDays: [], // вихідні / відпустка: ["2026-12-25", ...]
     includeAppleReminders: false,
     includeCalendar: false,
+    calendars: [], // назви календарів для віджета; порожньо — всі
+    morningSummary: "08:00", // ранковий підсумок; "" — вимкнено
     colors: ["#8E5BD6", "#3B2C7E"],
   },
   // Регулярний розклад. days: 1=Пн … 7=Нд
@@ -57,6 +59,10 @@ function parseHM(s) {
   const min = Number(m[2]);
   if (h > 23 || min > 59) return null;
   return h * 60 + min;
+}
+
+function fmtHM(minutes) {
+  return `${pad2(Math.floor(minutes / 60))}:${pad2(minutes % 60)}`;
 }
 
 function hm(d) {
@@ -153,6 +159,7 @@ function expandEvents(data, from, days, extra) {
       start: due,
       end: due,
       remind: t.remind || s.taskRemindBefore || [],
+      repeat: t.repeat || "",
     });
   });
 
@@ -196,7 +203,8 @@ function minutesWord(m) {
 }
 
 /** План сповіщень (iOS тримає максимум 64 відкладених — беремо 60). */
-function planNotifications(events, now, limit) {
+function planNotifications(events, now, limit, opts) {
+  const o = opts || {};
   const plan = [];
   for (const e of events) {
     for (const m of e.remind || []) {
@@ -207,11 +215,120 @@ function planNotifications(events, now, limit) {
       if (m === 0) title = isTask ? `⏰ Дедлайн: ${e.title}` : `▶️ Зараз: ${e.title}`;
       else title = isTask ? `⏳ ${minutesWord(m)} до дедлайну: ${e.title}` : `🔔 Через ${minutesWord(m)}: ${e.title}`;
       const body = [timeRange(e), e.place].filter(Boolean).join(" · ");
-      plan.push({ id: `aolo:${e.key}:${m}`, at, title, body });
+      plan.push({ id: `aolo:${e.key}:${m}`, at, title, body, taskId: isTask && e.id ? e.id : undefined });
     }
+  }
+  if (o.summaryTime) plan.push(...planDailySummaries(events, now, o.summaryTime, o.days || 7));
+  for (const sn of o.snoozes || []) {
+    if (sn.at > now) plan.push({ id: sn.id, at: sn.at, title: sn.title, body: sn.body, taskId: sn.taskId || undefined });
   }
   plan.sort((a, b) => a.at - b.at);
   return plan.slice(0, limit || 60);
+}
+
+function plural(n, one, few, many) {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return `${n} ${one}`;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `${n} ${few}`;
+  return `${n} ${many}`;
+}
+
+/** Ранковий підсумок на кожен день: скільки справ, перша, дедлайни, прострочені. */
+function planDailySummaries(events, now, time, days) {
+  const min = parseHM(time);
+  if (min === null) return [];
+  const out = [];
+  for (let i = 0; i < days; i++) {
+    const day = addDays(startOfDay(now), i);
+    const at = atMinutes(day, min);
+    if (at <= now) continue;
+    const dayEnd = addDays(day, 1);
+    const items = events.filter((e) => e.start >= day && e.start < dayEnd);
+    const meetings = items.filter((e) => e.kind !== "task");
+    const deadlines = items.filter((e) => e.kind === "task");
+    const overdue = events.filter((e) => e.kind === "task" && e.start < day).length;
+    if (!items.length && !overdue) continue;
+    const lines = [];
+    if (meetings.length) {
+      const first = meetings[0];
+      lines.push(`🗓 ${plural(meetings.length, "справа", "справи", "справ")}, перша о ${hm(first.start)}: ${first.title}`);
+    }
+    if (deadlines.length) {
+      const list = deadlines.slice(0, 3).map((d) => `${d.title} ${hm(d.start)}`).join(", ");
+      lines.push(`⏰ Дедлайни: ${list}${deadlines.length > 3 ? ` і ще ${deadlines.length - 3}` : ""}`);
+    }
+    if (overdue) lines.push(`⚠️ Прострочено: ${overdue}`);
+    out.push({ id: `aolo:sum:${dateKey(day)}`, at, title: "☀️ План на сьогодні", body: lines.join("\n"), summary: true });
+  }
+  return out;
+}
+
+const REPEATS = { daily: "щодня", weekdays: "по буднях", weekly: "щотижня", monthly: "щомісяця", yearly: "щороку" };
+
+/** "щодня" | "по буднях" | "щотижня" | "щомісяця" | "щороку" | "" → ключ; null — не зрозуміло */
+function parseRepeat(s) {
+  const t = String(s || "").trim().toLowerCase();
+  if (!t || /^(ні|немає|без|-|одноразово|один раз)$/.test(t)) return "";
+  if (/^(щодня|щоденно|кожен день|день|daily)$/.test(t)) return "daily";
+  if (/^(по буднях|будні|робочі|робочі дні|weekdays)$/.test(t)) return "weekdays";
+  if (/^(щотижня|щотижнево|кожен тиждень|тиждень|weekly)$/.test(t)) return "weekly";
+  if (/^(щомісяця|щомісячно|кожен місяць|місяць|monthly)$/.test(t)) return "monthly";
+  if (/^(щороку|щорічно|кожен рік|рік|yearly)$/.test(t)) return "yearly";
+  return null;
+}
+
+function formatRepeat(r) {
+  return REPEATS[r] || "";
+}
+
+function stepRepeat(d, repeat, anchorDay) {
+  if (repeat === "daily") return addDays(d, 1);
+  if (repeat === "weekly") return addDays(d, 7);
+  if (repeat === "weekdays") {
+    let n = addDays(d, 1);
+    while (isoDow(n) > 5) n = addDays(n, 1);
+    return n;
+  }
+  if (repeat === "monthly" || repeat === "yearly") {
+    const y = d.getFullYear() + (repeat === "yearly" ? 1 : 0);
+    const m = d.getMonth() + (repeat === "monthly" ? 1 : 0);
+    const last = new Date(y, m + 1, 0).getDate();
+    return new Date(y, m, Math.min(anchorDay || d.getDate(), last), d.getHours(), d.getMinutes());
+  }
+  return null;
+}
+
+/**
+ * Позначити завдання виконаним. Повторюване переноситься на наступний раз
+ * (у майбутнє) і лишається відкритим. Повертає нову дату або null.
+ */
+function completeTask(task, now, defaultTime) {
+  const due = parseLocal(task.due, defaultTime);
+  if (task.repeat && REPEATS[task.repeat] && due) {
+    const anchor = task.anchorDay || due.getDate();
+    let next = stepRepeat(due, task.repeat, anchor);
+    for (let i = 0; next <= now && i < 5000; i++) next = stepRepeat(next, task.repeat, anchor);
+    if (task.repeat === "monthly" || task.repeat === "yearly") task.anchorDay = anchor;
+    task.due = `${dateKey(next)} ${hm(next)}`;
+    task.lastDone = dateKey(now);
+    task.doneCount = (task.doneCount || 0) + 1;
+    return next;
+  }
+  task.done = true;
+  task.doneAt = dateKey(now);
+  return null;
+}
+
+/** Відкладене сповіщення через N хвилин. */
+function makeSnooze(now, minutes, title, body, taskId) {
+  return {
+    id: `aolo:snooze:${now.getTime()}`,
+    at: new Date(now.getTime() + minutes * MS_MIN),
+    title: title.replace(/^(⏰ Повтор: )?/, "⏰ Повтор: "),
+    body: body || "",
+    taskId: taskId || undefined,
+  };
 }
 
 /** Коли віджету варто оновитися наступного разу. */
@@ -469,7 +586,12 @@ async function appleExtras(settings, from, days) {
   }
   if (settings.includeCalendar) {
     try {
-      for (const ev of await CalendarEvent.between(from, to)) {
+      let cals = [];
+      if (settings.calendars && settings.calendars.length) {
+        cals = (await Calendar.forEvents()).filter((c) => settings.calendars.includes(c.title));
+        if (!cals.length) console.warn("Вибрані календарі не знайдено — показую всі");
+      }
+      for (const ev of await CalendarEvent.between(from, to, cals)) {
         if (ev.isAllDay) continue;
         extra.push({
           kind: "event", key: `c:${ev.identifier}`, title: ev.title, tag: "📅",
@@ -488,11 +610,24 @@ async function buildEvents(data, now) {
   return expandEvents(data, now, s.daysAhead, extra);
 }
 
-async function syncNotifications(events, now) {
+function actionUrl(params) {
+  const q = Object.keys(params)
+    .filter((k) => params[k] !== undefined && params[k] !== "")
+    .map((k) => `${k}=${encodeURIComponent(params[k])}`)
+    .join("&");
+  return `${URLScheme.forRunningScript()}?${q}`;
+}
+
+async function syncNotifications(data, events, now) {
+  const s = mergeSettings(data);
+  const state = readState();
+  const snoozes = (state.snoozes || [])
+    .map((x) => Object.assign({}, x, { at: new Date(x.at) }))
+    .filter((x) => x.at > now);
   const pending = await Notification.allPending();
   const ours = pending.filter((n) => n.threadIdentifier === "aolo").map((n) => n.identifier);
   if (ours.length) await Notification.removePending(ours);
-  const plan = planNotifications(events, now, 60);
+  const plan = planNotifications(events, now, 60, { summaryTime: s.morningSummary, days: s.daysAhead, snoozes });
   for (const p of plan) {
     const n = new Notification();
     n.identifier = p.id;
@@ -501,12 +636,46 @@ async function syncNotifications(events, now) {
     n.body = p.body;
     n.sound = "default";
     n.setTriggerDate(p.at);
+    if (p.summary) {
+      n.addAction("📋 Відкрити план", actionUrl({ aolo: "plan" }));
+    } else {
+      if (p.taskId) n.addAction("✅ Виконано", actionUrl({ aolo: "done", task: p.taskId }));
+      for (const m of [10, 60]) {
+        n.addAction(`⏰ ${minutesWord(m)}`, actionUrl({ aolo: "snooze", m, t: p.title, b: p.body, task: p.taskId }));
+      }
+    }
     await n.schedule();
   }
-  const state = readState();
+  state.snoozes = snoozes.map((x) => Object.assign({}, x, { at: x.at.getTime() }));
   state.lastSync = now.getTime();
   writeState(state);
   return plan.length;
+}
+
+/** Обробка кнопок зі сповіщень: scriptable:///run/Aolo?aolo=done|snooze|plan */
+async function handleAction(q, data) {
+  const now = new Date();
+  const s = mergeSettings(data);
+  if (q.aolo === "snooze") {
+    const m = Math.max(1, Number(q.m) || 10);
+    const sn = makeSnooze(now, m, q.t || "Нагадування", q.b, q.task);
+    const state = readState();
+    state.snoozes = [...(state.snoozes || []), Object.assign({}, sn, { at: sn.at.getTime() })];
+    writeState(state);
+    await syncNotifications(data, await buildEvents(data, now), now);
+    await oops(`Нагадаю о ${hm(sn.at)}`, "⏰ Відкладено");
+  } else if (q.aolo === "done") {
+    const task = data.tasks.find((t) => t.id === q.task);
+    if (!task || task.done) { await oops("Це завдання вже виконане або видалене.", "Aolo"); return; }
+    const state = readState();
+    state.snoozes = (state.snoozes || []).filter((x) => x.taskId !== task.id);
+    writeState(state);
+    const next = completeTask(task, now, s.defaultTaskTime);
+    await commit(data);
+    await oops(next ? `Наступного разу: ${relativeDayLabel(next, now).toLowerCase()} ${hm(next)}` : task.title, "✅ Виконано");
+  } else if (q.aolo === "plan") {
+    await QuickLook.present(agendaText(await buildEvents(data, now), now, s.daysAhead), true);
+  }
 }
 
 // ── Віджет ──
@@ -658,7 +827,7 @@ async function confirm(title, message, okLabel) {
 async function commit(data) {
   saveData(data);
   try {
-    await syncNotifications(await buildEvents(data, new Date()), new Date());
+    await syncNotifications(data, await buildEvents(data, new Date()), new Date());
   } catch (e) {
     console.warn(e);
   }
@@ -690,7 +859,8 @@ function taskLabel(t, s, now) {
   const due = taskDue(t, s);
   const when = due ? `${relativeDayLabel(due, now)} ${hm(due)}` : t.due;
   const warn = !t.done && due && due <= now ? "⚠️ " : "";
-  return `${warn}${t.tag ? t.tag + " " : ""}${t.title} — ${when}`;
+  const rep = t.repeat && !t.done ? " 🔁" : "";
+  return `${warn}${t.tag ? t.tag + " " : ""}${t.title} — ${when}${rep}`;
 }
 
 async function taskForm(data, task) {
@@ -698,11 +868,12 @@ async function taskForm(data, task) {
   const now = new Date();
   const res = await form(
     task ? "Редагувати завдання" : "Нове завдання",
-    "Дедлайн: «10.12 18:00», «завтра», «пт 14:00», «сьогодні 20:00».\nНагадати: «1 год, 15 хв, 0» (0 — у момент дедлайну, «ні» — без нагадувань).",
+    "Дедлайн: «10.12 18:00», «завтра», «пт 14:00», «сьогодні 20:00».\nНагадати: «1 год, 15 хв, 0» (0 — у момент дедлайну, «ні» — без нагадувань).\nПовторювати: щодня, по буднях, щотижня, щомісяця, щороку або порожньо.",
     [
       ["Що зробити", task ? task.title : ""],
       ["Дедлайн", task ? formatUserDate(task.due, s.defaultTaskTime) : `завтра ${s.defaultTaskTime}`],
       ["Нагадати за", formatRemind(task && task.remind ? task.remind : s.taskRemindBefore)],
+      ["Повторювати (необов’язково)", task ? formatRepeat(task.repeat) : ""],
       ["Примітка (необов’язково)", task ? task.note || "" : ""],
       ["Іконка (необов’язково)", task ? task.tag || "" : ""],
     ],
@@ -712,14 +883,18 @@ async function taskForm(data, task) {
       if (!due) return { error: `Не розумію дату «${v[1]}».\nПриклади: 10.12 18:00, завтра, пт 14:00` };
       const remind = parseRemind(v[2]);
       if (!remind) return { error: `Не розумію «${v[2]}».\nПриклад: 1 год, 15 хв, 0` };
-      return { ok: { title: v[0], due, remind, note: v[3], tag: v[4] } };
+      const repeat = parseRepeat(v[3]);
+      if (repeat === null) return { error: `Не розумію «${v[3]}».\nМожна: щодня, по буднях, щотижня, щомісяця, щороку` };
+      return { ok: { title: v[0], due, remind, repeat, note: v[4], tag: v[5] } };
     }
   );
   if (!res) return false;
   const t = task || { id: newTaskId(now), done: false };
   t.title = res.title;
+  if (t.due !== res.due) delete t.anchorDay;
   t.due = res.due;
   t.remind = res.remind;
+  if (res.repeat) t.repeat = res.repeat; else { delete t.repeat; delete t.anchorDay; }
   if (res.note) t.note = res.note; else delete t.note;
   if (res.tag) t.tag = res.tag; else delete t.tag;
   if (!task) data.tasks.push(t);
@@ -730,17 +905,22 @@ async function taskForm(data, task) {
 async function taskActions(data, task) {
   const s = mergeSettings(data);
   const now = new Date();
+  let doneLabel = "✅ Виконано";
+  if (task.done) doneLabel = "↩︎ Повернути в роботу";
+  else if (task.repeat) {
+    const next = completeTask(JSON.parse(JSON.stringify(task)), now, s.defaultTaskTime);
+    if (next) doneLabel = `✅ Виконано → наступне: ${relativeDayLabel(next, now).toLowerCase()} ${hm(next)}`;
+  }
   const labels = [
     "✏️ Редагувати",
-    task.done ? "↩︎ Повернути в роботу" : "✅ Виконано",
+    doneLabel,
     "⏩ Перенести на +1 день",
     "🗑 Видалити",
   ];
   const i = await choose(task.title, taskLabel(task, s, now) + (task.note ? `\n${task.note}` : ""), labels, [3]);
   if (i === 0) return taskForm(data, task);
   if (i === 1) {
-    task.done = !task.done;
-    if (task.done) task.doneAt = dateKey(now); else delete task.doneAt;
+    if (task.done) { task.done = false; delete task.doneAt; } else completeTask(task, now, s.defaultTaskTime);
   } else if (i === 2) {
     const due = taskDue(task, s) || now;
     const moved = addDays(due, 1);
@@ -897,60 +1077,92 @@ async function editSetting(data, key, title, hint, current, parse) {
   await commit(data);
 }
 
+async function pickCalendars(data) {
+  let all;
+  try {
+    all = await Calendar.forEvents();
+  } catch (e) {
+    await oops("Немає доступу до календаря.\nПараметри → Програми → Scriptable → Календарі → Повний доступ.");
+    return;
+  }
+  for (;;) {
+    const chosen = new Set(data.settings.calendars || []);
+    const labels = [
+      `${chosen.size ? "◻️" : "✅"} Усі календарі`,
+      ...all.map((c) => `${chosen.has(c.title) ? "✅" : "◻️"} ${c.title}`),
+    ];
+    const i = await choose("Які календарі показувати", "Тапни, щоб увімкнути чи вимкнути", labels);
+    if (i === -1) break;
+    if (i === 0) chosen.clear();
+    else {
+      const t = all[i - 1].title;
+      if (chosen.has(t)) chosen.delete(t); else chosen.add(t);
+    }
+    data.settings.calendars = [...chosen];
+  }
+  await commit(data);
+}
+
 async function manageSettings(data, path) {
   data.settings = data.settings || {};
   for (;;) {
     const s = mergeSettings(data);
     const now = new Date();
     const onOff = (b) => (b ? "увімк." : "вимк.");
-    const labels = [
-      `📝 Заголовок: ${s.title}`,
-      `🔔 Нагадування про події: ${formatRemind(s.remindBefore) || "ні"}`,
-      `⏳ Нагадування про завдання: ${formatRemind(s.taskRemindBefore) || "ні"}`,
-      `🕘 Час дедлайну без часу: ${s.defaultTaskTime}`,
-      `🏖 Вихідні / відпустка: ${(s.offDays || []).length ? formatDateList(s.offDays) : "немає"}`,
-      `📆 Показувати днів наперед: ${s.daysAhead}`,
-      "🎨 Колір віджета",
-      `🍏 «Нагадування» Apple у віджеті: ${onOff(s.includeAppleReminders)}`,
-      `📅 «Календар» Apple у віджеті: ${onOff(s.includeCalendar)}`,
-      "🧹 Почати з чистого розкладу",
-      "📄 Де файл даних",
-    ];
-    const i = await choose("Налаштування", null, labels, [9]);
-    if (i === -1) return;
     const remindParse = (x) => parseRemind(x);
-    if (i === 0) await editSetting(data, "title", "Заголовок", "Напр. МОЯ РОБОТА", s.title, (x) => x || null);
-    if (i === 1) await editSetting(data, "remindBefore", "Нагадувати до подій", "«10 хв, 0» або «ні»", formatRemind(s.remindBefore), remindParse);
-    if (i === 2) await editSetting(data, "taskRemindBefore", "Нагадувати до дедлайнів", "«1 год, 0» або «ні»", formatRemind(s.taskRemindBefore), remindParse);
-    if (i === 3) await editSetting(data, "defaultTaskTime", "Час дедлайну", "Якщо в завданні лише дата, напр. 09:00", s.defaultTaskTime, (x) => (parseHM(x) === null ? null : x));
-    if (i === 4) {
-      await editSetting(data, "offDays", "Вихідні / відпустка", "У ці дні розклад не діє.\nНапр. «25.12, 31.12–02.01». Порожньо — немає.",
-        formatDateList(s.offDays), (x) => parseDateList(x, now));
-    }
-    if (i === 5) await editSetting(data, "daysAhead", "Днів наперед", "Від 1 до 30", String(s.daysAhead), (x) => {
-      const n = Number(x);
-      return Number.isInteger(n) && n >= 1 && n <= 30 ? n : null;
-    });
-    if (i === 6) {
-      const c = await choose("Колір", null, [...COLOR_PRESETS.map((p) => p[0]), "✏️ Свій (два HEX)"]);
-      if (c >= 0 && c < COLOR_PRESETS.length) data.settings.colors = COLOR_PRESETS[c][1];
-      if (c === COLOR_PRESETS.length) {
-        const v = await form("Свій колір", "HEX, напр. #8E5BD6 і #3B2C7E", [["Верх", s.colors[0]], ["Низ", s.colors[1]]], (x) =>
-          x.every((h) => /^#?[0-9a-f]{6}$/i.test(h)) ? { ok: x.map((h) => (h[0] === "#" ? h : "#" + h)) } : { error: "Потрібно 6 HEX-символів" }
-        );
-        if (v) data.settings.colors = v;
-      }
-      if (c >= 0) await commit(data);
-    }
-    if (i === 7) { data.settings.includeAppleReminders = !s.includeAppleReminders; await commit(data); }
-    if (i === 8) { data.settings.includeCalendar = !s.includeCalendar; await commit(data); }
-    if (i === 9) {
-      if (await confirm("Видалити весь розклад?", `Пунктів: ${data.schedule.length}. Завдання й налаштування залишаться.`, "Очистити")) {
-        data.schedule = [];
+    const cals = s.calendars && s.calendars.length ? s.calendars.join(", ") : "усі";
+    const items = [
+      [`📝 Заголовок: ${s.title}`, () => editSetting(data, "title", "Заголовок", "Напр. МОЯ РОБОТА", s.title, (x) => x || null)],
+      [`☀️ Ранковий підсумок: ${s.morningSummary || "вимк."}`, () =>
+        editSetting(data, "morningSummary", "Ранковий підсумок", "Час, напр. 08:00. Порожньо — вимкнути.", s.morningSummary || "",
+          (x) => (!x ? "" : parseHM(x) === null ? null : fmtHM(parseHM(x))))],
+      [`🔔 Нагадування про події: ${formatRemind(s.remindBefore) || "ні"}`, () =>
+        editSetting(data, "remindBefore", "Нагадувати до подій", "«10 хв, 0» або «ні»", formatRemind(s.remindBefore), remindParse)],
+      [`⏳ Нагадування про завдання: ${formatRemind(s.taskRemindBefore) || "ні"}`, () =>
+        editSetting(data, "taskRemindBefore", "Нагадувати до дедлайнів", "«1 год, 0» або «ні»", formatRemind(s.taskRemindBefore), remindParse)],
+      [`🕘 Час дедлайну без часу: ${s.defaultTaskTime}`, () =>
+        editSetting(data, "defaultTaskTime", "Час дедлайну", "Якщо в завданні лише дата, напр. 09:00", s.defaultTaskTime, (x) => (parseHM(x) === null ? null : fmtHM(parseHM(x))))],
+      [`🏖 Вихідні / відпустка: ${(s.offDays || []).length ? formatDateList(s.offDays) : "немає"}`, () =>
+        editSetting(data, "offDays", "Вихідні / відпустка", "У ці дні розклад не діє.\nНапр. «25.12, 31.12–02.01». Порожньо — немає.",
+          formatDateList(s.offDays), (x) => parseDateList(x, now))],
+      [`📆 Показувати днів наперед: ${s.daysAhead}`, () =>
+        editSetting(data, "daysAhead", "Днів наперед", "Від 1 до 30", String(s.daysAhead), (x) => {
+          const n = Number(x);
+          return Number.isInteger(n) && n >= 1 && n <= 30 ? n : null;
+        })],
+      ["🎨 Колір віджета", async () => {
+        const c = await choose("Колір", null, [...COLOR_PRESETS.map((p) => p[0]), "✏️ Свій (два HEX)"]);
+        if (c >= 0 && c < COLOR_PRESETS.length) data.settings.colors = COLOR_PRESETS[c][1];
+        if (c === COLOR_PRESETS.length) {
+          const v = await form("Свій колір", "HEX, напр. #8E5BD6 і #3B2C7E", [["Верх", s.colors[0]], ["Низ", s.colors[1]]], (x) =>
+            x.every((h) => /^#?[0-9a-f]{6}$/i.test(h)) ? { ok: x.map((h) => (h[0] === "#" ? h : "#" + h)) } : { error: "Потрібно 6 HEX-символів" }
+          );
+          if (v) data.settings.colors = v;
+        }
+        if (c >= 0) await commit(data);
+      }],
+      [`🍏 «Нагадування» Apple у віджеті: ${onOff(s.includeAppleReminders)}`, async () => {
+        data.settings.includeAppleReminders = !s.includeAppleReminders;
         await commit(data);
-      }
-    }
-    if (i === 10) await oops(`${path}\n\nМожна редагувати в застосунку «Файли» → iCloud Drive → Scriptable.`, "Файл даних");
+      }],
+      [`📅 «Календар» Apple у віджеті: ${onOff(s.includeCalendar)}`, async () => {
+        data.settings.includeCalendar = !s.includeCalendar;
+        await commit(data);
+      }],
+    ];
+    if (s.includeCalendar) items.push([`🗂 Які календарі: ${cals}`, () => pickCalendars(data)]);
+    items.push(
+      ["🧹 Почати з чистого розкладу", async () => {
+        if (await confirm("Видалити весь розклад?", `Пунктів: ${data.schedule.length}. Завдання й налаштування залишаться.`, "Очистити")) {
+          data.schedule = [];
+          await commit(data);
+        }
+      }],
+      ["📄 Де файл даних", () => oops(`${path}\n\nМожна редагувати в застосунку «Файли» → iCloud Drive → Scriptable.`, "Файл даних")]
+    );
+    const i = await choose("Налаштування", null, items.map((x) => x[0]), [items.length - 2]);
+    if (i === -1) return;
+    await items[i][1]();
   }
 }
 
@@ -973,7 +1185,7 @@ async function runMenu(data, path) {
       ["📋 План на тиждень", () => QuickLook.present(agendaText(events, now, mergeSettings(data).daysAhead), true)],
       ["👀 Перегляд віджета", () => buildWidget(data, events, now, "medium").presentMedium()],
       ["⚙️ Налаштування", () => manageSettings(data, path)],
-      ["🔄 Оновити нагадування", async () => oops(`Заплановано сповіщень: ${await syncNotifications(events, now)}`, "Готово")],
+      ["🔄 Оновити нагадування", async () => oops(`Заплановано сповіщень: ${await syncNotifications(data, events, now)}`, "Готово")],
     ];
     const a = new Alert();
     a.title = "Aolo";
@@ -989,20 +1201,26 @@ async function runMenu(data, path) {
 async function main() {
   const now = new Date();
   const { data, path } = await loadData();
+  const q = args.queryParameters || {};
+  if (q.aolo) {
+    await handleAction(q, data);
+    Script.complete();
+    return;
+  }
   const events = await buildEvents(data, now);
 
   if (config.runsInWidget) {
     const state = readState();
     if (!state.lastSync || now.getTime() - state.lastSync > 3 * 60 * MS_MIN) {
-      try { await syncNotifications(events, now); } catch (e) { console.warn(e); }
+      try { await syncNotifications(data, events, now); } catch (e) { console.warn(e); }
     }
     Script.setWidget(buildWidget(data, events, now, config.widgetFamily, args.widgetParameter));
   } else if (config.runsWithSiri || !config.runsInApp) {
     // Запуск зі «Швидких команд» (автоматизація) — тихо оновлюємо нагадування.
-    const n = await syncNotifications(events, now);
+    const n = await syncNotifications(data, events, now);
     Script.setShortcutOutput(`Aolo: заплановано ${n} нагадувань.\n` + agendaText(events.slice(0, 8), now, 1));
   } else {
-    await syncNotifications(events, now);
+    await syncNotifications(data, events, now);
     await runMenu(data, path);
   }
   Script.complete();

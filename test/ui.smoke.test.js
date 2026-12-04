@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 function makeEnv() {
+  let env;
   const files = new Map();
   const queue = [];
   const shown = [];
@@ -51,6 +52,7 @@ function makeEnv() {
     static async allPending() { return [...pending]; }
     static async removePending(ids) { for (const id of ids) pending.splice(pending.findIndex((n) => n.identifier === id), 1); }
     setTriggerDate(d) { this.at = d; }
+    addAction(title, url) { (this.actions = this.actions || []).push({ title, url }); }
     async schedule() { pending.push(this); }
   }
 
@@ -75,18 +77,25 @@ function makeEnv() {
     URLScheme: { forRunningScript: () => "scriptable:///run/Aolo" },
     QuickLook: { present: async (t) => shown.push({ quicklook: t }) },
     Reminder: { allIncomplete: async () => [] },
-    CalendarEvent: { between: async () => [] },
+    CalendarEvent: {
+      between: async (from, to, cals) => {
+        env.calendarQueries.push((cals || []).map((c) => c.title));
+        return [{ identifier: "e1", title: "Дзвінок з клієнтом", startDate: new Date(from.getTime() + 3600e3), endDate: new Date(from.getTime() + 5400e3), isAllDay: false }];
+      },
+    },
+    Calendar: { forEvents: async () => [{ title: "Робота" }, { title: "Особисте" }] },
     config: { runsInApp: true }, args: {}, Script: { complete() {}, setWidget() {}, setShortcutOutput() {} },
     console,
   };
-  return { files, queue, shown, pending, globals };
+  env = { files, queue, shown, pending, globals, calendarQueries: [] };
+  return env;
 }
 
 function load(env) {
   const src = fs.readFileSync(path.join(__dirname, "..", "scriptable", "Aolo.js"), "utf8")
     .replace(/if \(typeof Script !== "undefined"\) await main\(\);\s*$/, "");
   const names = Object.keys(env.globals);
-  const exportsList = "loadData, runMenu, buildEvents, buildWidget, main";
+  const exportsList = "loadData, runMenu, buildEvents, buildWidget, main, handleAction, readState";
   return new Function(...names, `${src}\nreturn { ${exportsList} };`)(...names.map((n) => env.globals[n]));
 }
 
@@ -122,7 +131,7 @@ test("повний сценарій: розклад, завдання, нала�
     "Ретро", "Видалити", 0,
     -1,
     // Швидко додати завдання
-    "Швидко додати", { fields: ["Звіт", "10.12 18:00", "1 год, 0", "клієнту X"] },
+    "Швидко додати", { fields: ["Звіт", "10.12 18:00", "1 год, 0", "", "клієнту X"] },
     // Завдання → редагувати, перенести, виконати
     "Завдання", "Звіт", "Редагувати", { fields: ["Звіт за грудень"] },
     "Звіт за грудень", "Перенести",
@@ -160,7 +169,7 @@ test("завдання: повернути з виконаних і видали
   const A = load(env);
   const { data, path: p } = await A.loadData();
   env.queue.push(
-    "Швидко додати", { fields: ["Оплатити", "завтра", "ні"] },
+    "Швидко додати", { fields: ["Оплатити", "завтра", "ні", ""] },
     "Завдання", "Оплатити", "Виконано",
     "Виконані", "Оплатити", "Повернути",
     "Оплатити", "Видалити", 0,
@@ -190,4 +199,70 @@ test("дублювання зі скасуванням не залишає ко�
   env.queue.push("Розклад", "Глибока робота", "Дублювати", -1, -1, -1);
   await A.runMenu(data, p);
   assert.equal(data.schedule.length, before);
+});
+
+test("повторюване завдання: виконано → переноситься, кнопки у сповіщенні", async () => {
+  const env = makeEnv();
+  const A = load(env);
+  const { data, path: p } = await A.loadData();
+  env.queue.push(
+    "Швидко додати", { fields: ["Звіт", "завтра 18:00", "1 год", "щодня"] },
+    "Завдання", "Звіт", "Виконано → наступне", -1,
+    -1
+  );
+  await A.runMenu(data, p);
+  const t = readData(env).tasks[0];
+  assert.equal(t.repeat, "daily");
+  assert.equal(t.done, false);
+  assert.equal(t.doneCount, 1);
+  const n = env.pending.find((x) => x.identifier === "aolo:t:" + t.id + ":60");
+  assert.ok(n, "нагадування про перенесене завдання заплановане");
+  const titles = n.actions.map((a) => a.title);
+  assert.deepEqual(titles, ["✅ Виконано", "⏰ 10 хв", "⏰ 1 год"]);
+  assert.match(n.actions[0].url, /^scriptable:\/\/\/run\/Aolo\?aolo=done&task=/);
+
+  // натискання «Виконано» у сповіщенні
+  env.queue.push(0);
+  await A.handleAction({ aolo: "done", task: t.id }, data);
+  assert.equal(readData(env).tasks[0].doneCount, 2);
+  assert.match(env.shown.at(-1).message, /Наступного разу/);
+});
+
+test("відкласти зі сповіщення: нове нагадування переживає пересинхронізацію", async () => {
+  const env = makeEnv();
+  const A = load(env);
+  const { data } = await A.loadData();
+  env.queue.push(0);
+  await A.handleAction({ aolo: "snooze", m: "10", t: "🔔 Через 10 хв: Планірка", b: "09:00–09:30" }, data);
+  const sn = env.pending.find((x) => x.identifier.startsWith("aolo:snooze:"));
+  assert.ok(sn);
+  assert.equal(sn.title, "⏰ Повтор: 🔔 Через 10 хв: Планірка");
+  assert.ok(Math.abs(sn.at - Date.now() - 10 * 60e3) < 5000);
+  assert.match(env.shown.at(-1).title, /Відкладено/);
+  // будь-яка зміна даних не повинна стерти відкладене
+  env.queue.push("Швидко додати", { fields: ["Щось", "завтра", "ні", ""] }, -1);
+  await A.runMenu(data, "/docs/aolo-data.json");
+  assert.ok(env.pending.some((x) => x.identifier === sn.identifier));
+});
+
+test("ранковий підсумок і вибір календарів у налаштуваннях", async () => {
+  const env = makeEnv();
+  const A = load(env);
+  const { data, path: p } = await A.loadData();
+  env.queue.push(
+    "Налаштування",
+    "Ранковий підсумок", { fields: ["о 7"] }, 0, { fields: ["7:30"] }, // помилка формату → виправлено
+    "«Календар» Apple", "Які календарі", "Робота", -1,
+    -1, -1
+  );
+  await A.runMenu(data, p);
+  const saved = readData(env);
+  assert.equal(saved.settings.morningSummary, "07:30");
+  assert.equal(saved.settings.includeCalendar, true);
+  assert.deepEqual(saved.settings.calendars, ["Робота"]);
+  assert.deepEqual(env.calendarQueries.at(-1), ["Робота"]);
+  const sum = env.pending.filter((x) => x.identifier.startsWith("aolo:sum:"));
+  assert.ok(sum.length > 0);
+  assert.ok(sum.every((x) => x.at.getHours() === 7 && x.at.getMinutes() === 30));
+  assert.equal(sum[0].actions[0].title, "📋 Відкрити план");
 });

@@ -11,7 +11,8 @@ const names = [
   "DEFAULT_DATA", "parseHM", "parseLocal", "expandEvents", "pickNow", "relativeDayLabel",
   "planNotifications", "nextRefresh", "parseDays", "parseRemind", "agendaText", "timeRange",
   "formatDays", "formatRemind", "parseUserDate", "formatUserDate", "parseDateList", "formatDateList",
-  "describeScheduleItem",
+  "describeScheduleItem", "parseRepeat", "formatRepeat", "completeTask", "planDailySummaries", "plural",
+  "makeSnooze",
 ];
 const A = new Function(`${core}\nreturn { ${names.join(", ")} };`)();
 
@@ -198,4 +199,82 @@ test("describeScheduleItem", () => {
     A.describeScheduleItem({ title: "Стендап", tag: "🗣", days: [1, 2, 3, 4, 5], start: "09:30", end: "09:45" }),
     "Пн–Пт 09:30–09:45 · 🗣 Стендап"
   );
+});
+
+test("parseRepeat / formatRepeat", () => {
+  assert.equal(A.parseRepeat(""), "");
+  assert.equal(A.parseRepeat("ні"), "");
+  assert.equal(A.parseRepeat("Щодня"), "daily");
+  assert.equal(A.parseRepeat("по буднях"), "weekdays");
+  assert.equal(A.parseRepeat("щотижня"), "weekly");
+  assert.equal(A.parseRepeat("щомісяця"), "monthly");
+  assert.equal(A.parseRepeat("щороку"), "yearly");
+  assert.equal(A.parseRepeat("іноді"), null);
+  for (const k of ["daily", "weekdays", "weekly", "monthly", "yearly"]) assert.equal(A.parseRepeat(A.formatRepeat(k)), k);
+});
+
+test("completeTask: звичайне закривається", () => {
+  const t = { id: "x", due: "2026-12-03 18:00" };
+  assert.equal(A.completeTask(t, NOW, "09:00"), null);
+  assert.equal(t.done, true);
+  assert.equal(t.doneAt, "2026-12-03");
+});
+
+test("completeTask: повторювані переносяться в майбутнє", () => {
+  const run = (due, repeat, now) => {
+    const t = { id: "x", due, repeat };
+    A.completeTask(t, now || NOW, "09:00");
+    assert.equal(t.done, undefined);
+    return t;
+  };
+  assert.equal(run("2026-12-03 18:00", "daily").due, "2026-12-04 18:00");
+  assert.equal(run("2026-12-04 18:00", "weekdays").due, "2026-12-07 18:00"); // пт → пн
+  assert.equal(run("2026-12-03 18:00", "weekly").due, "2026-12-10 18:00");
+  // прострочене на кілька днів — наступний раз уже в майбутньому
+  assert.equal(run("2026-11-25 08:00", "daily").due, "2026-12-04 08:00");
+  assert.equal(run("2026-11-20 10:00", "weekly").due, "2026-12-04 10:00");
+  // щомісяця 31-го: лют → 28, а потім знову 31
+  let t = run("2027-01-31 10:00", "monthly", new Date(2027, 0, 31, 12));
+  assert.equal(t.due, "2027-02-28 10:00");
+  A.completeTask(t, new Date(2027, 1, 28, 12), "09:00");
+  assert.equal(t.due, "2027-03-31 10:00");
+  assert.equal(t.doneCount, 2);
+  assert.equal(run("2028-02-29 09:00", "yearly", new Date(2028, 1, 29, 12)).due, "2029-02-28 09:00");
+});
+
+test("planDailySummaries", () => {
+  const ev = A.expandEvents(data, NOW, 7);
+  const sums = A.planDailySummaries(ev, NOW, "08:00", 7);
+  // сьогоднішні 08:00 уже минули
+  assert.ok(sums.every((x) => x.at > NOW));
+  const fri = sums.find((x) => x.id === "aolo:sum:2026-12-04");
+  assert.equal(fri.title, "☀️ План на сьогодні");
+  assert.match(fri.body, /2 справи, перша о 09:30: Стендап/);
+  assert.match(fri.body, /⚠️ Прострочено: 2/); // «Прострочене» і «Звіт» (сьогодні о 15:00)
+  const sat = sums.find((x) => x.id === "aolo:sum:2026-12-05");
+  assert.match(sat.body, /1 справа, перша о 11:00: Спорт/);
+  assert.deepEqual(A.planDailySummaries([], NOW, "08:00", 7), []);
+  assert.deepEqual(A.planDailySummaries(ev, NOW, "", 7), []);
+  // підсумок враховується в загальному плані
+  const plan = A.planNotifications(ev, NOW, 60, { summaryTime: "08:00", days: 7 });
+  assert.ok(plan.some((x) => x.summary));
+});
+
+test("plural", () => {
+  assert.equal(A.plural(1, "справа", "справи", "справ"), "1 справа");
+  assert.equal(A.plural(3, "справа", "справи", "справ"), "3 справи");
+  assert.equal(A.plural(5, "справа", "справи", "справ"), "5 справ");
+  assert.equal(A.plural(11, "справа", "справи", "справ"), "11 справ");
+  assert.equal(A.plural(21, "справа", "справи", "справ"), "21 справа");
+  assert.equal(A.plural(22, "справа", "справи", "справ"), "22 справи");
+});
+
+test("makeSnooze і план з відкладеними", () => {
+  const sn = A.makeSnooze(NOW, 10, "🔔 Через 10 хв: Стендап", "09:30–09:45", "a");
+  assert.deepEqual(sn.at, new Date(2026, 11, 3, 9, 50));
+  assert.equal(sn.title, "⏰ Повтор: 🔔 Через 10 хв: Стендап");
+  assert.equal(A.makeSnooze(NOW, 5, sn.title).title, sn.title, "без подвійного префікса");
+  const plan = A.planNotifications([], NOW, 60, { snoozes: [sn, A.makeSnooze(new Date(2026, 0, 1), 1, "старе")] });
+  assert.equal(plan.length, 1);
+  assert.equal(plan[0].taskId, "a");
 });
