@@ -1,0 +1,8 @@
+{
+  "name": "aolo",
+  "private": true,
+  "description": "Scriptable-віджет «Моє наступне» та нагадування для роботи й завдань",
+  "scripts": {
+    "test": "node --test"
+  }
+}
