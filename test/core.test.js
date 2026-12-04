@@ -10,6 +10,8 @@ const core = src.slice(src.indexOf("// #region core"), src.indexOf("// #endregio
 const names = [
   "DEFAULT_DATA", "parseHM", "parseLocal", "expandEvents", "pickNow", "relativeDayLabel",
   "planNotifications", "nextRefresh", "parseDays", "parseRemind", "agendaText", "timeRange",
+  "formatDays", "formatRemind", "parseUserDate", "formatUserDate", "parseDateList", "formatDateList",
+  "describeScheduleItem",
 ];
 const A = new Function(`${core}\nreturn { ${names.join(", ")} };`)();
 
@@ -121,15 +123,79 @@ test("nextRefresh не пізніше кінця поточної події", (
 
 test("parseDays / parseRemind", () => {
   assert.deepEqual(A.parseDays("1, 3,5"), [1, 3, 5]);
+  assert.deepEqual(A.parseDays("пн-пт"), [1, 2, 3, 4, 5]);
+  assert.deepEqual(A.parseDays("Пн–Пт, Нд"), [1, 2, 3, 4, 5, 7]);
+  assert.deepEqual(A.parseDays("пн, ср, пт"), [1, 3, 5]);
+  assert.deepEqual(A.parseDays("пт-пн"), [1, 5, 6, 7]);
+  assert.deepEqual(A.parseDays("щодня"), [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(A.parseDays("вихідні"), [6, 7]);
+  assert.equal(A.parseDays("пн-хз"), null);
   assert.equal(A.parseDays("0,8"), null);
   assert.equal(A.parseDays(""), null);
   assert.deepEqual(A.parseRemind("30, 0"), [30, 0]);
   assert.deepEqual(A.parseRemind(""), []);
   assert.equal(A.parseRemind("-5"), null);
+  assert.deepEqual(A.parseRemind("1 год, 15 хв, 0"), [60, 15, 0]);
+  assert.deepEqual(A.parseRemind("2г; 1д"), [120, 1440]);
+  assert.deepEqual(A.parseRemind("ні"), []);
+  assert.equal(A.parseRemind("скоро"), null);
 });
 
 test("DEFAULT_DATA дає валідні події", () => {
   const ev = A.expandEvents(A.DEFAULT_DATA, NOW, 7);
   assert.ok(ev.length > 0);
   assert.ok(A.agendaText(ev, NOW, 7).includes("Сьогодні"));
+});
+
+test("formatDays / formatRemind — зворотні до парсерів", () => {
+  assert.equal(A.formatDays([1, 2, 3, 4, 5]), "Пн–Пт");
+  assert.equal(A.formatDays([1, 3, 5]), "Пн, Ср, Пт");
+  assert.equal(A.formatDays([1, 2, 4, 5, 6, 7]), "Пн, Вт, Чт–Нд");
+  assert.equal(A.formatDays([]), "щодня");
+  for (const d of [[1, 2, 3, 4, 5], [1, 3, 5], [6, 7], [1, 2, 4, 5, 6, 7], [2]]) {
+    assert.deepEqual(A.parseDays(A.formatDays(d)), d);
+  }
+  assert.equal(A.formatRemind([60, 15, 0, 1440]), "1 год, 15 хв, 0, 1 д");
+  assert.deepEqual(A.parseRemind(A.formatRemind([90, 60, 0])), [90, 60, 0]);
+});
+
+test("parseUserDate: зручні формати дат", () => {
+  // NOW = Чт 03.12.2026 09:40
+  const p = (s) => A.parseUserDate(s, NOW, "09:00");
+  assert.equal(p("10.12 18:00"), "2026-12-10 18:00");
+  assert.equal(p("10.12.2026 18.30"), "2026-12-10 18:30");
+  assert.equal(p("10.12"), "2026-12-10 09:00");
+  assert.equal(p("01.01"), "2027-01-01 09:00"); // минула дата → наступний рік
+  assert.equal(p("5/1/27"), "2027-01-05 09:00");
+  assert.equal(p("2026-12-24 07:05"), "2026-12-24 07:05");
+  assert.equal(p("завтра"), "2026-12-04 09:00");
+  assert.equal(p("сьогодні 20:00"), "2026-12-03 20:00");
+  assert.equal(p("Сьогодні о 20:00"), "2026-12-03 20:00");
+  assert.equal(p("післязавтра 8:15"), "2026-12-05 08:15");
+  assert.equal(p("пт 14:00"), "2026-12-04 14:00");
+  assert.equal(p("чт 09:00"), "2026-12-10 09:00"); // сьогоднішній час уже минув
+  assert.equal(p("чт 18:00"), "2026-12-03 18:00");
+  assert.equal(p("18:00"), "2026-12-03 18:00");
+  assert.equal(p("31.02"), null);
+  assert.equal(p("колись"), null);
+  assert.equal(p("10.12 25:00"), null);
+  // те, що показуємо в полі редагування, читається назад
+  assert.equal(p(A.formatUserDate("2026-12-10 18:00")), "2026-12-10 18:00");
+});
+
+test("parseDateList / formatDateList: відпустки й свята", () => {
+  assert.deepEqual(A.parseDateList("25.12, 31.12–02.01", NOW), ["2026-12-25", "2026-12-31", "2027-01-01", "2027-01-02"]);
+  assert.deepEqual(A.parseDateList("28.12-30.12", NOW), ["2026-12-28", "2026-12-29", "2026-12-30"]);
+  assert.deepEqual(A.parseDateList("", NOW), []);
+  assert.equal(A.parseDateList("25.12, якось", NOW), null);
+  const keys = ["2026-12-25", "2026-12-31", "2027-01-01", "2027-01-02"];
+  assert.equal(A.formatDateList(keys), "25.12.2026, 31.12.2026–02.01.2027");
+  assert.deepEqual(A.parseDateList(A.formatDateList(keys), NOW), keys);
+});
+
+test("describeScheduleItem", () => {
+  assert.equal(
+    A.describeScheduleItem({ title: "Стендап", tag: "🗣", days: [1, 2, 3, 4, 5], start: "09:30", end: "09:45" }),
+    "Пн–Пт 09:30–09:45 · 🗣 Стендап"
+  );
 });
