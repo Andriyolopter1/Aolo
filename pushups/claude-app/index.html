@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Віджимання</title>
+<meta name="claude:search" content="Груповий трекер віджимань на місяць: учасники вносять підходи за сьогодні або вчора, дивляться рейтинг, свій календар і архів, а адміни зараховують чи відхиляють записи й можуть вносити результати за інших. Мобільний застосунок зі світлим тлом, темною карткою місця та помаранчевими смужками прогресу. Схожий на лідерборд спортивного челенджу чи клубну таблицю результатів.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Unbounded:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F3F4F6,#0E1014);--card:light-dark(#FFFFFF,#191C22);--ink:light-dark(#14171F,#F1F2F4);
+--muted:light-dark(#555C69,#A9AFBA);--line:light-dark(#DDE1E7,#2C3039);--soft:light-dark(#ECEEF1,#252931);
+--acc:light-dark(#C2410C,#FF8A4C);--fill:#F26B1D;--hero:light-dark(#14171F,#262B35);--ok:#15803D;
+--okbg:light-dark(#DCFCE7,#143A24);--okfg:light-dark(#166534,#8BE3AA);
+--wbg:light-dark(#FEF3C7,#3B2F10);--wfg:light-dark(#92400E,#F3CC6A);
+--bbg:light-dark(#FEE2E2,#441A1C);--bfg:light-dark(#991B1B,#FFA8A8);
+--l1:light-dark(#FDE3D3,#4A2A1C);--l2:light-dark(#F9B48A,#8C3D17);--l3:light-dark(#C2410C,#B03E16)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,-apple-system,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--fill);outline-offset:2px}
+a{color:var(--acc);font-weight:700}
+h1{font:700 26px/1.1 Unbounded,sans-serif;margin:4px 0 0}
+h2{font-size:17px;font-weight:800;margin:0}
+p{margin:0}
+claude-header{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 16px;background:var(--bg);position:sticky;top:0;z-index:5;--claude-color:var(--ink);--claude-background:var(--card);--claude-font-family:Manrope,sans-serif}
+.brand{display:flex;align-items:center;gap:10px;margin-inline-end:auto;font:700 17px/1 Unbounded,sans-serif}
+main{max-width:560px;margin:0 auto;padding:0 16px 112px}
+.head{padding:8px 2px 14px}
+.kick{font-size:14px;font-weight:700;color:var(--muted)}
+.stack{display:flex;flex-direction:column;gap:10px}
+.card{background:var(--card);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.row2{display:flex;gap:8px;align-items:center}
+.row2 .field{flex:1}
+.muted{color:var(--muted);font-size:14px}
+.between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.stat{display:flex;flex-direction:column;gap:2px}
+.stat b{font-size:22px;font-weight:800;line-height:1.2}
+.num{font-size:22px;font-weight:800}
+.strong{font-weight:800}
+.hero{background:var(--hero);color:#fff;border-radius:22px;padding:18px;display:grid;gap:14px}
+.hero .muted{color:#C6CBD3}
+.big{display:flex;align-items:baseline;gap:10px}
+.big b{font:700 44px/1 Unbounded,sans-serif}
+.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:12px 14px}
+.row.me{box-shadow:inset 0 0 0 2px var(--fill)}
+.pl{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--soft)}
+.pl.first{background:var(--fill);color:#14171F}
+.who{flex:1;display:flex;flex-direction:column;gap:7px}
+.nm{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:800}
+.bar{height:7px;border-radius:4px;background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px;background:var(--fill);transition:width .4s}
+.sum{display:flex;flex-direction:column;align-items:flex-end;flex:none}
+.sum b{font-size:19px;font-weight:800}
+.pill{font-size:12px;font-weight:800;padding:2px 8px;border-radius:7px;white-space:nowrap}
+.pending{background:var(--wbg);color:var(--wfg)}.approved{background:var(--okbg);color:var(--okfg)}.rejected{background:var(--bbg);color:var(--bfg)}
+.btn{min-height:48px;border:0;border-radius:14px;padding:0 18px;font-weight:800;background:var(--soft)}
+.btn.primary{background:#C2410C;color:#fff;min-height:56px;font-size:17px}
+.btn.ok{background:var(--ok);color:#fff}
+.btn.line{background:transparent;border:1.5px solid var(--line)}
+.btn.bad{color:var(--bfg)}
+.btn.sm{min-height:44px;font-size:14px;border-radius:12px;padding:0 14px}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:var(--soft);border-radius:16px}
+.seg button{min-height:46px;border:0;border-radius:12px;background:transparent;font-weight:800}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px #0003}
+.counter{align-items:center;text-align:center;padding:20px 16px}
+.spin{display:flex;align-items:center;gap:14px}
+.round{width:56px;height:56px;flex:none;border-radius:50%;border:1.5px solid var(--line);background:var(--card);font-weight:800}
+#reps{width:140px;height:72px;border:0;background:transparent;text-align:center;font:700 48px/1 Unbounded,sans-serif}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.chips.left{justify-content:flex-start}
+.chip{min-height:44px;min-width:46px;padding:0 10px;border-radius:22px;border:0;background:var(--soft);font-weight:800}
+.chip.on{background:var(--ink);color:var(--bg)}
+label{font-size:14px;font-weight:700;color:var(--muted)}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;color:var(--ink);cursor:pointer}
+.check input{width:22px;height:22px;flex:none;accent-color:#C2410C}
+.field{width:100%;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);padding:0 12px;font-size:16px}
+.msg{padding:12px 14px;border-radius:14px;font-weight:700;font-size:15px}
+.msg.err{background:var(--bbg);color:var(--bfg)}.msg.ok{background:var(--okbg);color:var(--okfg)}.msg.info{background:var(--wbg);color:var(--wfg)}
+.ent{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ent>b{font-size:21px;font-weight:800;min-width:42px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.wd{text-align:center;font-size:13px;font-weight:700;color:var(--muted)}
+.cell{height:50px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--soft);line-height:1.15}
+.cell small{font-size:11px;font-weight:600}
+.cell b{font-size:13px;font-weight:800}
+.cell.l1{background:var(--l1)}.cell.l2{background:var(--l2)}.cell.l3{background:var(--l3);color:#fff}
+.cell.fut{background:transparent;border:1px dashed var(--line);color:var(--muted)}
+.cell.now{box-shadow:inset 0 0 0 2px var(--ink)}
+.cell.blank{background:transparent}
+.mem{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.rules{margin:0;padding-inline-start:20px;display:grid;gap:8px;font-size:15px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:6px 8px max(8px,env(safe-area-inset-bottom));z-index:6}
+nav div{max-width:560px;margin:0 auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+nav button{position:relative;min-height:56px;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:800;color:var(--muted)}
+nav button[aria-current=page]{color:var(--acc)}
+.badge{position:absolute;top:2px;left:calc(50% + 6px);background:#C2410C;color:#fff;border-radius:9px;font-size:11px;padding:0 6px;line-height:18px}
+#toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);width:min(520px,calc(100% - 32px));z-index:7}
+#toast:empty{display:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<claude-header>
+  <div class="brand"><svg width="30" height="30" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="120" fill="#C2410C"/><path d="M96 330h320M150 330l60-110h130l50 110M210 220l-30-60" fill="none" stroke="#fff" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/><circle cx="352" cy="166" r="36" fill="#fff"/></svg>Віджимання</div>
+</claude-header>
+<main id="view"><p class="muted" style="padding:24px 2px">Завантаження…</p></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<nav aria-label="Розділи"><div id="tabs"></div></nav>
+<script>
+{
+const MIN = 5, MAX = 200, TZ0 = 'Europe/Kyiv', LS = 'vidzh:';
+const MONTHS = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'];
+const MGEN = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
+const MSHORT = ['січ.', 'лют.', 'бер.', 'квіт.', 'трав.', 'черв.', 'лип.', 'серп.', 'вер.', 'жовт.', 'лист.', 'груд.'];
+const ZONES = ['Europe/Kyiv', 'Europe/Warsaw', 'Europe/Berlin', 'Europe/Prague', 'Europe/Vienna', 'Europe/London', 'Europe/Lisbon', 'Europe/Istanbul', 'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'America/Toronto', 'Asia/Dubai'];
+const REASONS = ['На відео менше повторів', 'Немає відео', 'Техніка не зараховується'];
+const STS = ['pending', 'approved', 'rejected'];
+const ST = { pending: 'чекає перевірки', approved: 'зараховано', rejected: 'не зараховано' };
+const RULES = [
+  'Записуйте підходи за сьогодні або за вчора. Вчорашній день можна вписати до 23:59 сьогодні, тож 1-го числа ще можна додати останній день попереднього місяця.',
+  'Один запис — один підхід, від 5 до 200 повторів. Пробний повтор не вписуйте.',
+  'За день можна мати скільки завгодно підходів.',
+  'Відео скидайте в Telegram-групу. До запису можна додати посилання на повідомлення, щоб адміну було легше знайти.',
+  'Адміни позначають записи «зараховано» або «не зараховано» з причиною. Свої записи адмін не перевіряє — це робить інший адмін.',
+  'Адмін може внести підхід за іншого учасника за будь-який минулий день — наприклад, за людину без акаунта.',
+  'Неперевірені записи рахуються в рейтингу з позначкою, а не зараховані — не рахуються.',
+  'Поки запис не перевірено, його можна змінити або видалити в межах «сьогодні/вчора».',
+  'День рахується за вашим часовим поясом (змінюється в профілі). За замовчуванням — Київ.',
+  'Рейтинг — сума за місяць. За рівної суми вище той, у кого більше днів.'
+];
+
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const okTz = tz => { if (typeof tz !== 'string' || !tz) return false; try { new Intl.DateTimeFormat('en-GB', { timeZone: tz }); return true; } catch { return false; } };
+function todayIn(tz) {
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: okTz(tz) ? tz : TZ0, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+  const g = t => p.find(x => x.type === t).value;
+  return `${g('year')}-${g('month')}-${g('day')}`;
+}
+const utc = d => { const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)); };
+const fromUtc = x => `${x.getUTCFullYear()}-${pad(x.getUTCMonth() + 1)}-${pad(x.getUTCDate())}`;
+const addDays = (d, n) => { const x = utc(d); x.setUTCDate(x.getUTCDate() + n); return fromUtc(x); };
+const monthOf = d => d.slice(0, 7);
+const addMonths = (m, n) => { const [y, mm] = m.split('-').map(Number); const x = new Date(Date.UTC(y, mm - 1 + n, 1)); return `${x.getUTCFullYear()}-${pad(x.getUTCMonth() + 1)}`; };
+const dim = m => { const [y, mm] = m.split('-').map(Number); return new Date(Date.UTC(y, mm, 0)).getUTCDate(); };
+const wd = d => (utc(d).getUTCDay() + 6) % 7;
+const monthTitle = m => `${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
+const dayTitle = d => `${+d.slice(8, 10)} ${MGEN[+d.slice(5, 7) - 1]}`;
+const dayNum = d => +d.slice(8, 10);
+const isDay = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && fromUtc(utc(d)) === d;
+const isMonth = m => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
+const okId = id => typeof id === 'string' && /^[A-Za-z0-9_.~:@+-]{1,120}$/.test(id) && id !== '.' && id !== '..';
+const safeUrl = u => typeof u === 'string' && u.length < 300 && /^https:\/\/t\.me\/\S+$/.test(u.trim()) ? u.trim() : '';
+const repsErr = n => !Number.isInteger(n) || n < MIN ? `Підхід зараховується від ${MIN} повторів.` : n > MAX ? `Більше ${MAX} за підхід — схоже на помилку. Перевірте число.` : null;
+const urlErr = u => !String(u || '').trim() || safeUrl(u) ? null : 'Посилання має починатися з https://t.me/ — скопіюйте його з повідомлення в Telegram.';
+const dayErr = (d, today, adm) => !isDay(d) ? 'Оберіть день.' : d > today ? 'Не можна вписати майбутній день.' : !adm && d < addDays(today, -1) ? 'Можна вписати тільки за сьогодні або за вчора.' : null;
+const progress = (c, p) => p ? Math.round((c - p) / p * 100) : null;
+const fmtPct = p => p === null ? '—' : (p > 0 ? '+' : '') + p + '%';
+const lsGet = k => { try { return localStorage.getItem(LS + k); } catch { return null; } };
+const lsSet = (k, v) => { try { v ? localStorage.setItem(LS + k, v) : localStorage.removeItem(LS + k); } catch {} };
+const svg = p => `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const I = {
+  trophy: svg('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'),
+  plus: svg('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'),
+  cal: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+  shield: svg('<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'),
+  menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+  left: svg('<path d="M15 6l-6 6 6 6"/>'),
+  right: svg('<path d="M9 6l6 6-6 6"/>')
+};
+
+const S = {
+  db: null, dl: null, me: null, owner: false, canWrite: null,
+  phase: 'loading', slow: false, revoked: false,
+  config: undefined, members: {}, membersFresh: false, membersErr: false,
+  live: { e: {}, r: {} }, arch: { e: {}, r: {}, loaded: false, loading: false, failed: 0 },
+  tab: 'rating', month: null, reviewDone: false, busy: false,
+  f: { reps: '20', url: '', day: null, user: null, err: '', jn: '', ok: true },
+  edit: null, ed: { reps: '', url: '' }, sure: null, rej: null, rr: '', pf: null,
+  nn: '', ren: null, rn: '', mg: null, mgTo: '',
+  pick: lsGet('pick'), lastToday: null
+};
+
+// ───── Хто є хто ─────
+const objOf = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const arrOf = v => (Array.isArray(v) ? v.filter(okId) : []);
+const cfg = () => objOf(S.config);
+const adminIds = () => { const c = cfg(), s = new Set(arrOf(c.admins)); if (okId(c.owner)) s.add(c.owner); return [...s]; };
+const isAdmin = id => !!id && adminIds().includes(id);
+const amAdmin = () => isAdmin(S.me);
+const until = id => { const v = objOf(cfg().adminUntil)[id]; return typeof v === 'string' ? v : ''; };
+const wasAdmin = (id, at) => isAdmin(id) || (!!until(id) && !!at && at <= until(id));
+const reviewers = () => [...new Set([...adminIds(), ...Object.keys(objOf(cfg().adminUntil)).filter(okId)])];
+const disabled = () => new Set(arrOf(cfg().disabled));
+const isManual = id => !!S.members[id]?.manual;
+const aliasOf = id => { const a = objOf(cfg().alias)[id]; return okId(a) && a !== id && S.members[a] && !isManual(a) ? a : null; };
+const rid = id => aliasOf(id) || id;
+const realIds = () => Object.keys(S.members).filter(id => !isManual(id));
+const shownIds = () => Object.keys(S.members).filter(id => !aliasOf(id));
+const joined = () => !!(S.me && S.members[S.me] && !isManual(S.me));
+const viewer = () => (joined() ? S.me : S.pick && S.members[S.pick] ? rid(S.pick) : null);
+const cantWrite = () => S.phase === 'ready' && !joined() && (S.canWrite === false || !S.me);
+const memberTz = id => okTz(S.members[id]?.tz) ? S.members[id].tz : TZ0;
+const myToday = () => todayIn(joined() ? memberTz(S.me) : TZ0);
+const curMonth = () => monthOf(myToday());
+const nm = id => { const n = S.members[id]?.name; return typeof n === 'string' && n.trim() ? n.trim().slice(0, 40) : 'Учасник'; };
+const byName = (a, b) => nm(a).localeCompare(nm(b), 'uk');
+
+// ───── Дані: записи кожного лежать у його власному документі місяця ─────
+function merged(kind) {
+  const out = {};
+  for (const src of S.arch.loaded ? [S.arch[kind], S.live[kind]] : [S.live[kind]])
+    for (const [id, docs] of Object.entries(src)) out[id] = { ...(out[id] || {}), ...docs };
+  return out;
+}
+function compute() {
+  const revs = new Map();
+  for (const [aid, docs] of Object.entries(merged('r'))) {
+    for (const doc of Object.values(docs)) {
+      for (const [k, v] of Object.entries(objOf(doc.items))) {
+        if (!v || typeof v !== 'object' || !STS.includes(v.s)) continue;
+        const at = typeof v.at === 'string' ? v.at : '';
+        if (!wasAdmin(aid, at)) continue;
+        if (!revs.has(k)) revs.set(k, []);
+        revs.get(k).push({ s: v.s, r: typeof v.r === 'string' ? v.r.slice(0, 200) : '', at, by: aid });
+      }
+    }
+  }
+  const list = [];
+  for (const [w, docs] of Object.entries(merged('e'))) {
+    for (const [mo, doc] of Object.entries(docs)) {
+      if (doc.month !== mo) continue;
+      for (const [id, e] of Object.entries(objOf(doc.entries))) {
+        if (!e || typeof e !== 'object' || e.del) continue;
+        const day = e.day, reps = Number(e.reps), at = typeof e.at === 'string' ? e.at : '';
+        // записи поза правилами не рахуються, навіть якщо їх внесли в обхід застосунку
+        if (!isDay(day) || monthOf(day) !== mo || repsErr(reps)) continue;
+        let u = w;
+        if (e.for != null && e.for !== w) { if (!okId(e.for) || !wasAdmin(w, at)) continue; u = e.for; }
+        u = rid(u);
+        const key = w + '~' + id;
+        const top = (revs.get(key) || []).filter(r => r.by !== u).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))[0];
+        const st = top ? top.s : 'pending';
+        list.push({ key, id, w, u, day, reps, url: safeUrl(e.url), at, st, reason: st === 'rejected' ? top.r : '', by: st !== 'pending' ? top.by : null });
+      }
+    }
+  }
+  return list;
+}
+function ranking(list, month) {
+  const cur = month === curMonth(), dis = disabled(), by = new Map();
+  for (const e of list) {
+    if (monthOf(e.day) !== month || e.st === 'rejected' || (cur && dis.has(e.u))) continue;
+    const s = by.get(e.u) || { total: 0, days: new Set(), pending: 0 };
+    s.total += e.reps; s.days.add(e.day); if (e.st === 'pending') s.pending++;
+    by.set(e.u, s);
+  }
+  const ids = new Set(by.keys());
+  if (cur) for (const id of shownIds()) if (!dis.has(id)) ids.add(id);
+  const rows = [...ids].map(id => { const s = by.get(id); return { id, name: nm(id), total: s ? s.total : 0, days: s ? s.days.size : 0, pending: s ? s.pending : 0 }; })
+    .sort((a, b) => b.total - a.total || b.days - a.days || a.name.localeCompare(b.name, 'uk'));
+  const max = rows[0]?.total || 1;
+  rows.forEach((r, i) => {
+    const p = rows[i - 1];
+    r.place = p && p.total === r.total && p.days === r.days ? p.place : i + 1;
+    r.pct = r.total ? Math.max(3, Math.round(r.total / max * 100)) : 0;
+  });
+  return rows;
+}
+function sums(list, uid) { const m = new Map(); if (uid) for (const e of list) if (e.u === uid && e.st !== 'rejected') m.set(e.day, (m.get(e.day) || 0) + e.reps); return m; }
+function streak(m, today) { let d = m.get(today) ? today : addDays(today, -1), n = 0; while (m.get(d)) { n++; d = addDays(d, -1); } return n; }
+function mStats(m, month) {
+  const v = [...m].filter(([d]) => monthOf(d) === month).map(x => x[1]);
+  const t = v.reduce((a, b) => a + b, 0);
+  return { total: t, days: v.length, best: v.length ? Math.max(...v) : 0, avg: v.length ? Math.round(t / v.length) : 0 };
+}
+function periodTotal(m, month, upto) { let t = 0; for (const [d, v] of m) if (monthOf(d) === month && dayNum(d) <= upto) t += v; return t; }
+function canChange(e) {
+  if (e.w !== S.me) return false;
+  if (amAdmin() && e.u !== S.me) return true; // адмін виправляє те, що вніс за інших
+  return e.st === 'pending' && (amAdmin() || e.day >= addDays(myToday(), -1));
+}
+const find = k => compute().find(e => e.key === k);
+
+// ───── Відображення ─────
+let raf = 0, deferred = false;
+const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); };
+function put(el, html) {
+  const a = document.activeElement;
+  if (a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) { deferred = true; return; }
+  el.innerHTML = html;
+}
+document.addEventListener('focusout', () => { if (deferred) setTimeout(() => { if (deferred) { deferred = false; render(); } }, 250); });
+
+function render(force) {
+  const view = $('#view');
+  if (force && document.activeElement && view.contains(document.activeElement)) document.activeElement.blur();
+  const list = compute();
+  const tabs = [['rating', 'Рейтинг', I.trophy]];
+  if (!cantWrite()) tabs.push(['add', 'Внести', I.plus]);
+  tabs.push(['month', 'Місяць', I.cal]);
+  if (amAdmin()) tabs.push(['review', 'Перевірка', I.shield, list.filter(e => e.st === 'pending' && e.u !== S.me).length]);
+  tabs.push(['more', 'Ще', I.menu]);
+  if (!tabs.some(t => t[0] === S.tab)) S.tab = 'rating';
+  $('#tabs').innerHTML = tabs.map(([id, l, ic, b]) => `<button data-act="tab" data-tab="${id}"${S.tab === id ? ' aria-current="page"' : ''}>${ic}${l}${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('');
+  const V = { rating: vRating, add: vAdd, month: vMonth, review: vReview, more: vMore };
+  put(view, V[S.tab](list));
+}
+
+function notices() {
+  const out = [];
+  if (S.phase === 'nodb') out.push('<div class="msg info">Дані недоступні в цьому перегляді. Відкрийте застосунок у Claude під акаунтом, якому власник дав доступ.</div>');
+  if (S.revoked) out.push('<div class="msg info">Зв\'язок зі сховищем втрачено. Оновіть сторінку трохи згодом.</div>');
+  else if (S.membersErr) out.push('<div class="msg info">Не вдалося завантажити дані. Оновіть сторінку трохи згодом.</div>');
+  else if (S.slow && !S.membersFresh) out.push('<div class="msg info">Дані поки не завантажилися. Перевірте з\'єднання — сторінка оновиться сама.</div>');
+  if (S.owner && S.config === null && joined()) out.push('<div class="card"><h2>Завершіть налаштування</h2><p class="muted">Один раз створіть групу, щоб ваші перевірки бачили всі учасники.</p><button class="btn primary" data-act="setup">Створити групу</button></div>');
+  if (S.phase === 'ready' && S.me && S.canWrite === false && !joined()) out.push('<div class="msg info">У вас доступ лише для перегляду: ваші підходи вносить адмін. Щоб вносити самому, попросіть власника дати право редагування.</div>');
+  return out.join('');
+}
+function joinCard() {
+  if (S.phase !== 'ready' || joined() || S.revoked || !S.membersFresh) return '';
+  if (!S.me) return '<div class="msg info">Не вдалося визначити ваш акаунт у цьому застосунку, тож приєднатися самому не вийде. Ваші підходи може вносити адмін.</div>';
+  if (S.canWrite === false || (S.owner && S.config === undefined)) return '';
+  const first = S.owner && S.config === null;
+  return `<div class="card"><h2>${first ? 'Створіть групу' : 'Приєднатися до рейтингу'}</h2>
+<p class="muted">${first ? 'Ви власник: після цього кроку зможете запросити учасників і призначити адмінів.' : 'Як вас підписати? Це ім\'я побачать інші учасники.'}</p>
+<label for="jn">Ім'я в рейтингу</label><input id="jn" class="field" data-f="jn" maxlength="40" autocomplete="nickname" placeholder="Як вас звати в групі" value="${esc(S.f.jn)}">
+<button class="btn primary" data-act="join"${S.busy ? ' disabled' : ''}>${first ? 'Створити групу і приєднатися' : 'Приєднатися'}</button></div>`;
+}
+function pickCard() {
+  if (!cantWrite() || !S.membersFresh) return '';
+  const ids = shownIds().sort(byName);
+  if (!ids.length) return '';
+  return `<div class="card"><label for="pick">Хто ви в рейтингу?</label><select id="pick" class="field" data-f="pick"><option value="">— оберіть себе —</option>${ids.map(id => `<option value="${esc(id)}"${id === S.pick ? ' selected' : ''}>${esc(nm(id))}</option>`).join('')}</select>
+<p class="muted">Запам'ятовується тільки на цьому пристрої — щоб показувати ваше місце й календар.</p></div>`;
+}
+const emptyText = () => S.phase === 'nodb' || S.membersErr || S.revoked ? 'Немає даних.' : S.membersFresh ? 'Поки ніхто не приєднався.' : 'Завантаження…';
+
+function vRating(list) {
+  const cm = curMonth(), today = myToday(), me = viewer();
+  let m = S.month && S.month < cm ? S.month : cm;
+  if (m < cm) loadArchive();
+  const oldest = list.reduce((a, e) => { const x = monthOf(e.day); return x < a ? x : a; }, addMonths(cm, -1));
+  if (S.arch.loaded && m < oldest) m = oldest;
+  const cur = m === cm, pm = addMonths(m, -1), rows = ranking(list, m), mine = me ? rows.find(r => r.id === me) : null;
+  const base = cur ? periodTotal(sums(list, me), pm, dayNum(today)) : (ranking(list, pm).find(r => r.id === me)?.total || 0);
+  const vsLabel = cur ? `Проти 1–${dayNum(today)} ${MSHORT[+pm.slice(5, 7) - 1]}` : 'Проти мин. місяця';
+  const canBack = !S.arch.loaded || m > oldest;
+  const hero = mine ? `<div class="hero"><div class="big"><span class="muted">${me === S.me ? 'Ваше місце' : esc(nm(me)) + ' — місце'}</span><b>${mine.place}</b><span class="muted">з ${rows.length}</span></div>
+<div class="g3"><div class="stat"><span class="muted">Всього</span><b>${mine.total}</b></div><div class="stat"><span class="muted">Днів</span><b>${mine.days}</b></div><div class="stat"><span class="muted">${vsLabel}</span><b>${fmtPct(progress(mine.total, base))}</b></div></div></div>` : '';
+  const body = rows.length ? `<ol class="rows">${rows.map(r => `<li class="row${r.id === me ? ' me' : ''}"><span class="pl${r.place === 1 && r.total ? ' first' : ''}">${r.place}</span>
+<div class="who"><div class="nm">${esc(r.name)}${r.pending ? `<span class="pill pending">${r.pending} чекає</span>` : ''}</div><div class="bar"><i style="width:${r.pct}%"></i></div></div>
+<div class="sum"><b>${r.total}</b><span class="muted">${r.days} дн.</span></div></li>`).join('')}</ol>`
+    : `<div class="card"><p class="muted">${cur ? emptyText() : S.arch.loading ? 'Завантажуємо архів…' : 'У цьому місяці записів немає.'}</p></div>`;
+  return `${notices()}${joinCard()}${me ? '' : pickCard()}<div class="head"><div class="between">
+<button class="btn line sm" data-act="mon" data-d="-1" aria-label="Попередній місяць"${canBack ? '' : ' disabled'}>${I.left}</button>
+<span class="kick">${monthTitle(m)} · ${cur ? `день ${dayNum(today)} з ${dim(m)}` : 'закрито'}</span>
+<button class="btn line sm" data-act="mon" data-d="1" aria-label="Наступний місяць"${cur ? ' disabled' : ''}>${I.right}</button></div>
+<h1>${cur ? 'Рейтинг місяця' : 'Підсумки місяця'}</h1></div>
+<div class="stack">${hero}${cur ? '' : noms(list, m)}${body}</div>`;
+}
+function noms(list, m) {
+  const rows = ranking(list, m).filter(r => r.total > 0);
+  if (!rows.length) return '';
+  const prevT = new Map(ranking(list, addMonths(m, -1)).map(r => [r.id, r.total]));
+  const most = [...rows].sort((a, b) => b.days - a.days || b.total - a.total)[0];
+  const g = rows.map(r => ({ r, p: progress(r.total, prevT.get(r.id) || 0) })).filter(x => x.p !== null && x.p > 0).sort((a, b) => b.p - a.p)[0];
+  const items = [['Найбільше повторів', rows[0].name, rows[0].total], ['Найбільше днів', most.name, most.days + ' дн.']];
+  if (g) items.push(['Найкращий прогрес', g.r.name, '+' + g.p + '%']);
+  return `<div class="card"><h2>Номінації</h2>${items.map(([t, n, v]) => `<div class="between"><div class="stat"><span class="muted">${t}</span><span class="strong">${esc(n)}</span></div><span class="num">${esc(v)}</span></div>`).join('')}</div>`;
+}
+
+function addDay() {
+  const today = myToday(), y = addDays(today, -1);
+  let d = isDay(S.f.day) ? S.f.day : today;
+  if (d > today || (!amAdmin() && d !== today && d !== y)) d = today;
+  return d;
+}
+const addTarget = () => (amAdmin() && S.f.user && S.members[S.f.user] && !disabled().has(S.f.user) && !aliasOf(S.f.user) ? S.f.user : S.me);
+function vAdd(list) {
+  if (!joined()) return `${notices()}${joinCard() || `<div class="card"><p class="muted">${S.membersFresh ? 'Спершу приєднайтеся до рейтингу.' : emptyText()}</p></div>`}`;
+  const adm = amAdmin(), today = myToday(), y = addDays(today, -1), day = addDay(), target = addTarget();
+  const dayList = list.filter(e => e.u === target && e.day === day).sort((a, b) => (a.at < b.at ? -1 : 1));
+  const total = dayList.filter(e => e.st !== 'rejected').reduce((a, e) => a + e.reps, 0);
+  const dis = disabled();
+  const opts = shownIds().filter(id => !dis.has(id)).sort(byName)
+    .map(id => `<option value="${esc(id)}"${id === target ? ' selected' : ''}>${esc(nm(id))}${id === S.me ? ' (я)' : ''}</option>`).join('');
+  const pick = adm
+    ? `<div class="card g2"><div class="stat"><label for="who">Учасник</label><select id="who" class="field" data-f="user">${opts}</select></div>
+<div class="stat"><label for="dd">День</label><input id="dd" type="date" class="field" data-f="day" max="${today}" value="${day}"></div></div>`
+    : `<div class="seg" role="group" aria-label="День"><button data-act="day" data-v="t" aria-pressed="${day === today}">Сьогодні, ${dayTitle(today)}</button><button data-act="day" data-v="y" aria-pressed="${day === y}">Вчора, ${dayTitle(y)}</button></div>`;
+  const auto = target !== S.me ? `<label class="check"><input type="checkbox" data-f="ok"${S.f.ok ? ' checked' : ''}>Відео переглянуто — одразу зарахувати</label>` : '';
+  return `${notices()}<div class="head"><span class="kick">${adm ? 'Адмін може вписати за будь-кого й за будь-який минулий день' : 'Можна вписати за сьогодні або за вчора'}</span><h1>Новий підхід</h1></div>
+<div class="stack">${pick}
+<div class="card counter"><label for="reps">Кількість повторів у підході</label>
+<div class="spin"><button class="round" data-act="step" data-d="-5" aria-label="Мінус 5">−5</button><input id="reps" data-f="reps" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${esc(S.f.reps)}" aria-describedby="rh"><button class="round" data-act="step" data-d="5" aria-label="Плюс 5">+5</button></div>
+<div class="chips">${[10, 15, 20, 25, 30, 40].map(v => `<button class="chip${S.f.reps === String(v) ? ' on' : ''}" data-act="quick" data-v="${v}">${v}</button>`).join('')}</div>
+<p id="rh" class="muted">Підхід — від 5 до 200 повторів. Пробний повтор не вписуйте.</p></div>
+<div class="card"><label for="url">Посилання на відео (необов'язково)</label><input id="url" class="field" data-f="url" inputmode="url" autocomplete="off" placeholder="https://t.me/…" value="${esc(S.f.url)}">
+<p class="muted">У Telegram затисніть повідомлення з відео → «Копіювати посилання».</p>${auto}</div>
+<p id="err" class="msg err" role="alert"${S.f.err ? '' : ' hidden'}>${esc(S.f.err)}</p>
+<button class="btn primary" data-act="save"${S.busy ? ' disabled' : ''}>Записати підхід</button>
+<div class="between" style="margin-top:8px"><h2>${target === S.me ? 'Ваші записи' : esc(nm(target))} за ${dayTitle(day)}</h2><span class="muted strong">разом ${total}</span></div>
+${dayList.length ? dayList.map(entRow).join('') : '<div class="card"><p class="muted">Ще немає записів за цей день.</p></div>'}</div>`;
+}
+function entRow(e) {
+  if (S.edit === e.key) return `<div class="card"><label for="er">Повтори</label><input id="er" class="field" data-f="ed.reps" inputmode="numeric" value="${esc(S.ed.reps)}">
+<label for="eu">Посилання на відео</label><input id="eu" class="field" data-f="ed.url" inputmode="url" placeholder="https://t.me/…" value="${esc(S.ed.url)}">
+<div class="g2"><button class="btn ok sm" data-act="edgo" data-k="${esc(e.key)}">Зберегти</button><button class="btn line sm" data-act="edno">Скасувати</button></div></div>`;
+  const can = canChange(e);
+  return `<div class="card"><div class="ent"><b>${e.reps}</b><span class="pill ${e.st}">${ST[e.st]}</span></div>
+${e.reason ? `<p class="muted">Причина: ${esc(e.reason)}</p>` : ''}${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">Відео в Telegram</a>` : ''}${e.w !== e.u ? `<p class="muted">Вніс адмін ${esc(nm(e.w))}</p>` : ''}
+${can ? `<div class="acts"><button class="btn line sm" data-act="edit" data-k="${esc(e.key)}">Змінити</button><button class="btn line sm bad" data-act="del" data-k="${esc(e.key)}">${S.sure === e.key ? 'Точно видалити?' : 'Видалити'}</button></div>` : ''}</div>`;
+}
+
+function vMonth(list) {
+  const v = viewer();
+  if (!v) return `${notices()}${joinCard()}${pickCard()}${joinCard() || pickCard() ? '' : `<div class="card"><p class="muted">${S.membersFresh ? 'Тут з\'явиться ваш календар, щойно ви приєднаєтеся до рейтингу.' : emptyText()}</p></div>`}`;
+  loadArchive();
+  const m = curMonth(), today = myToday(), sm = sums(list, v), st = mStats(sm, m);
+  const ch = progress(st.total, periodTotal(sm, addMonths(m, -1), dayNum(today)));
+  const cells = Array.from({ length: wd(m + '-01') }, () => '<div class="cell blank"></div>');
+  for (let i = 1; i <= dim(m); i++) {
+    const d = `${m}-${pad(i)}`, val = sm.get(d) || 0, fut = d > today;
+    const cls = fut ? 'fut' : val >= 60 ? 'l3' : val >= 30 ? 'l2' : val > 0 ? 'l1' : '';
+    cells.push(`<div class="cell ${cls}${d === today ? ' now' : ''}" aria-label="${i}: ${val} повторів"><small>${i}</small><b>${fut ? '' : val || '–'}</b></div>`);
+  }
+  const archive = [...new Set(list.map(e => monthOf(e.day)))].filter(x => x < m).sort().reverse().map(mo => {
+    const rows = ranking(list, mo), r = rows.find(x => x.id === v);
+    return `<div class="card between"><div class="stat"><span class="strong">${monthTitle(mo)}</span><span class="muted">Закрито${r && r.total ? ` · ${r.place} місце з ${rows.length}` : ' · без записів'}</span></div><span class="num">${r ? r.total : 0}</span></div>`;
+  }).join('');
+  return `${notices()}<div class="head"><span class="kick">Повтори за кожен день${v !== S.me ? ' · ' + esc(nm(v)) : ''}</span><h1>${monthTitle(m)}</h1></div>
+<div class="stack"><div class="card"><div class="cal">${['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'].map(w => `<div class="wd">${w}</div>`).join('')}${cells.join('')}</div></div>
+<div class="g3"><div class="card stat"><span class="muted">Всього</span><b>${st.total}</b></div><div class="card stat"><span class="muted">Днів</span><b>${st.days}</b></div><div class="card stat"><span class="muted">Поспіль</span><b>${streak(sm, today)}</b></div>
+<div class="card stat"><span class="muted">Кращий день</span><b>${st.best}</b></div><div class="card stat"><span class="muted">У середньому</span><b>${st.avg}</b></div><div class="card stat"><span class="muted">Проти мин.</span><b>${fmtPct(ch)}</b></div></div>
+<h2 style="margin-top:8px">Архів</h2>${archive || `<div class="card"><p class="muted">${S.arch.loading ? 'Завантажуємо архів…' : 'Закритих місяців ще немає.'}</p></div>`}${pickCard()}</div>`;
+}
+
+function vReview(list) {
+  const order = (a, b) => b.day.localeCompare(a.day) || b.at.localeCompare(a.at);
+  const pend = list.filter(e => e.st === 'pending').sort(order);
+  const done = list.filter(e => e.st !== 'pending').sort(order).slice(0, 60);
+  const show = S.reviewDone ? done : pend;
+  return `${notices()}<div class="head"><span class="kick">Бачать тільки адміни</span><h1>Перевірка</h1></div><div class="stack">
+<div class="seg" role="group" aria-label="Які записи"><button data-act="rv" data-v="0" aria-pressed="${!S.reviewDone}">Чекають (${pend.filter(e => e.u !== S.me).length})</button><button data-act="rv" data-v="1" aria-pressed="${S.reviewDone}">Перевірені</button></div>
+${show.length ? show.map(revCard).join('') : `<div class="msg ok">${S.reviewDone ? 'Ще нічого не перевірено.' : 'Усе перевірено.'}</div>`}</div>`;
+}
+function revCard(e) {
+  const k = esc(e.key);
+  let act;
+  if (e.u === S.me) act = '<p class="muted">Ваш запис — його перевіряє інший адмін.</p>';
+  else if (S.rej === e.key) act = `<label for="rr">Причина (побачить учасник)</label><div class="chips left">${REASONS.map(r => `<button class="chip${S.rr === r ? ' on' : ''}" data-act="reason" data-v="${esc(r)}">${esc(r)}</button>`).join('')}</div>
+<input id="rr" class="field" data-f="rr" maxlength="200" value="${esc(S.rr)}"><div class="g2"><button class="btn line bad" data-act="rejgo" data-k="${k}">Відхилити</button><button class="btn line" data-act="rejno">Назад</button></div>`;
+  else act = `<div class="g2">${e.st !== 'approved' ? `<button class="btn ok" data-act="ok" data-k="${k}">Зарахувати</button>` : `<button class="btn line" data-act="undo" data-k="${k}">Скасувати</button>`}${e.st !== 'rejected' ? `<button class="btn line bad" data-act="rej" data-k="${k}">Відхилити</button>` : `<button class="btn line" data-act="undo" data-k="${k}">Скасувати</button>`}</div>`;
+  return `<div class="card"><div class="between"><div class="stat"><span class="strong">${esc(nm(e.u))}</span><span class="muted">${dayTitle(e.day)} · ${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">відкрити відео</a>` : 'відео шукати в групі'}${e.w !== e.u ? ` · вніс ${esc(nm(e.w))}` : ''}</span></div><span class="num">${e.reps}</span></div>
+${e.st !== 'pending' ? `<div class="ent"><span class="pill ${e.st}">${ST[e.st]}</span>${e.by ? `<span class="muted">— ${esc(nm(e.by))}</span>` : ''}${e.reason ? `<span class="muted">· ${esc(e.reason)}</span>` : ''}</div>` : ''}${act}</div>`;
+}
+
+function vMore() {
+  let prof = '';
+  if (joined()) {
+    if (!S.pf) S.pf = { name: nm(S.me), tz: memberTz(S.me) };
+    const zones = ZONES.includes(S.pf.tz) ? ZONES : [S.pf.tz, ...ZONES];
+    prof = `<div class="card"><h2>Профіль${amAdmin() ? ' · адмін' : ''}</h2>
+<label for="pn">Ім'я в рейтингу</label><input id="pn" class="field" data-f="pf.name" maxlength="40" value="${esc(S.pf.name)}">
+<label for="pt">Де ви зараз (часовий пояс)</label><select id="pt" class="field" data-f="pf.tz">${zones.map(z => `<option value="${esc(z)}"${z === S.pf.tz ? ' selected' : ''}>${esc(z.replace('_', ' '))}</option>`).join('')}</select>
+<p class="muted">Від цього залежить, коли для вас закінчується день.</p><button class="btn ok" data-act="prof"${S.busy ? ' disabled' : ''}>Зберегти</button></div>`;
+  } else prof = joinCard() + pickCard();
+  const invite = S.owner ? `<div class="card"><h2>Як запросити учасників</h2><ol class="rules">
+<li>Натисніть «Поділитися» вгорі сторінки й додайте людей за email. Кожному потрібен свій акаунт Claude.</li>
+<li>Щоб людина сама вносила підходи, дайте їй право редагування. З правом лише перегляду вона бачитиме рейтинг, а її підходи вноситиме адмін.</li>
+<li>Людина відкриває посилання, вписує ім'я і натискає «Приєднатися».</li>
+<li>Тих, хто без акаунта, додайте нижче за іменем — їхні підходи вносять адміни за відео з групи.</li></ol>
+<p class="muted">Кожен може змінювати тільки свої записи. Дні й кількість повторів перевіряє сам застосунок. Люди з правом редагування технічно можуть змінити й саму сторінку, тож давайте його тим, кому довіряєте.</p></div>` : '';
+  const csv = amAdmin() ? `<div class="card"><h2>Резервна копія</h2><p class="muted">Таблиця всіх записів (з архівом, якщо він уже завантажився) — для Excel чи Google Таблиць. Робіть раз на місяць.</p>
+<div class="g2">${S.dl ? '<button class="btn line" data-act="csv">Файл CSV</button>' : ''}<button class="btn line" data-act="copy">Копіювати</button></div></div>` : '';
+  return `${notices()}<div class="head"><h1>Ще</h1></div><div class="stack">${prof}${invite}${teamCard()}${csv}
+<div class="card"><h2>Правила</h2><ol class="rules">${RULES.map(r => `<li>${esc(r)}</li>`).join('')}</ol><p class="muted">Записи бачать усі, з ким поділилися застосунком.</p></div></div>`;
+}
+function teamCard() {
+  if (!S.owner || !S.config) return '';
+  const dis = disabled(), own = cfg().owner;
+  const rows = Object.keys(S.members).sort(byName).map(id => {
+    const i = esc(id), man = isManual(id), adm = isAdmin(id), off = dis.has(id), al = aliasOf(id);
+    const role = id === own ? 'власник' : al ? `записи перенесено до: ${esc(nm(al))}` : [man ? 'без акаунта' : adm ? 'адмін' : 'учасник', off && 'вимкнено'].filter(Boolean).join(' · ');
+    const offBtn = `<button class="btn line sm${off ? '' : ' bad'}" data-act="dis" data-id="${i}">${off ? 'Повернути' : S.sure === 'dis:' + id ? 'Точно вимкнути?' : 'Вимкнути'}</button>`;
+    let acts = '';
+    if (S.ren === id) acts = `<div class="row2"><input id="rn" class="field" data-f="rn" maxlength="40" aria-label="Нове ім'я" value="${esc(S.rn)}"><button class="btn ok sm" data-act="rengo" data-id="${i}">Зберегти</button></div><div class="acts"><button class="btn line sm" data-act="cancel">Скасувати</button></div>`;
+    else if (S.mg === id) {
+      const opts = realIds().filter(x => !dis.has(x)).sort(byName).map(x => `<option value="${esc(x)}"${x === S.mgTo ? ' selected' : ''}>${esc(nm(x))}</option>`).join('');
+      acts = opts ? `<label for="mgs">Хто це насправді? Записи перейдуть до цього учасника</label><select id="mgs" class="field" data-f="mgTo"><option value="">— оберіть —</option>${opts}</select>
+<div class="g2"><button class="btn ok sm" data-act="mggo" data-id="${i}">Об'єднати</button><button class="btn line sm" data-act="cancel">Скасувати</button></div>`
+        : '<p class="muted">Поки немає з ким об\'єднати: ще ніхто не приєднався сам.</p><div class="acts"><button class="btn line sm" data-act="cancel">Скасувати</button></div>';
+    } else if (id === own) acts = '';
+    else if (al) acts = `<div class="acts"><button class="btn line sm" data-act="unmerge" data-id="${i}">Роз'єднати</button></div>`;
+    else if (man) acts = `<div class="acts"><button class="btn line sm" data-act="ren" data-id="${i}">Перейменувати</button><button class="btn line sm" data-act="mg" data-id="${i}">Об'єднати…</button>${offBtn}</div>`;
+    else acts = `<div class="acts"><button class="btn line sm" data-act="adm" data-id="${i}"${off ? ' disabled' : ''}>${adm ? 'Зняти адміна' : 'Зробити адміном'}</button>${offBtn}</div>`;
+    return `<div class="mem"><div class="stat"><span class="strong">${esc(nm(id))}${id === S.me ? ' (я)' : ''}</span><span class="muted">${role}</span></div>${acts}</div>`;
+  }).join('');
+  return `<div class="card"><h2>Учасники (${shownIds().filter(id => !dis.has(id)).length})</h2>
+<label for="nn">Додати людину без акаунта</label><div class="row2"><input id="nn" class="field" data-f="nn" maxlength="40" placeholder="Ім'я, як у групі" value="${esc(S.nn)}"><button class="btn ok sm" data-act="addm"${S.busy ? ' disabled' : ''}>Додати</button></div>
+<p class="muted">Її підходи вносять адміни. Якщо згодом людина приєднається сама — натисніть «Об'єднати…», щоб перенести її записи.</p>
+${rows}
+<p class="muted">«Вимкнути» прибирає людину з рейтингу поточного місяця (минулі місяці лишаються). Щоб закрити доступ зовсім, приберіть її в «Поділитися».</p></div>`;
+}
+
+// ───── Запис у сховище ─────
+let chain = Promise.resolve();
+const queue = fn => { const p = chain.then(fn); chain = p.catch(() => {}); return p; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function retry(fn) { try { return await fn(); } catch (e) { if (e?.code !== 'unavailable') throw e; await sleep(400 + Math.random() * 600); return fn(); } }
+async function mergeInto(path, base, patch) {
+  const ref = S.db.doc(path);
+  try { await retry(() => ref.update(patch)); return; } catch (e) { if (e?.code !== 'invalid_argument') throw e; }
+  const snap = await retry(() => ref.get());
+  if (snap.exists) { await retry(() => ref.update(patch)); return; }
+  if (snap.metadata?.fromCache) throw { code: 'unavailable' };
+  await retry(() => ref.set({ ...base, ...patch }));
+}
+function errText(e) {
+  if (e?.msg) return e.msg;
+  switch (e?.code) {
+    case 'invalid_argument': return 'Не вдалося зберегти: схоже, у вас немає права запису. Попросіть власника дати вам право редагування.';
+    case 'quota_exceeded': return 'Сховище застосунку заповнене. Повідомте власника.';
+    case 'resource_exhausted': return 'Забагато дій поспіль. Зачекайте кілька секунд і спробуйте ще раз.';
+    case 'revoked': case 'not_granted': return 'Доступ до даних втрачено. Оновіть сторінку.';
+    default: return 'Немає зв\'язку зі сховищем. Спробуйте ще раз.';
+  }
+}
+let tT = 0;
+function toast(text, kind) {
+  const el = $('#toast'), d = document.createElement('div');
+  d.className = 'msg ' + (kind === 'err' ? 'err' : 'ok'); d.textContent = text;
+  el.replaceChildren(d); clearTimeout(tT);
+  tT = setTimeout(() => el.replaceChildren(), kind === 'err' ? 6000 : 3500);
+}
+async function act(fn) {
+  if (S.busy) return;
+  S.busy = true; render(true);
+  try { await fn(); } catch (e) { if (e?.code === 'invalid_argument') S.canWrite = false; toast(errText(e), 'err'); }
+  finally { S.busy = false; render(true); }
+}
+const stamp = () => new Date().toISOString();
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const cleanName = v => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+const newConfig = () => ({ owner: S.me, admins: [], disabled: [], alias: {}, adminUntil: {}, created: stamp() });
+
+async function join() {
+  const name = cleanName(S.f.jn);
+  if (!name) throw { msg: 'Вкажіть ім\'я.' };
+  if (!okId(S.me)) throw { msg: 'Не вдалося визначити ваш акаунт. Оновіть сторінку.' };
+  if (S.owner && S.config === null) await queue(() => retry(() => S.db.doc('config/app').set(newConfig())));
+  await queue(() => retry(() => S.db.doc('members/' + S.me).set({ name, tz: TZ0, joined: stamp() })));
+  S.f.jn = '';
+  toast('Ви в рейтингу! Тепер можна вносити підходи.', 'ok');
+}
+async function setup() {
+  if (!S.owner || S.config !== null || !okId(S.me)) return;
+  await queue(() => retry(() => S.db.doc('config/app').set(newConfig())));
+  toast('Групу створено.', 'ok');
+}
+async function saveEntry() {
+  const adm = amAdmin(), today = myToday(), n = Number(S.f.reps), day = addDay(), target = addTarget();
+  const err = repsErr(n) || dayErr(day, today, adm) || urlErr(S.f.url);
+  if (err) { S.f.err = err; return; }
+  S.f.err = '';
+  const id = newId(), e = { day, reps: n, at: stamp() }, u = safeUrl(S.f.url), m = monthOf(day);
+  if (u) e.url = u;
+  if (target !== S.me) e.for = target;
+  await queue(() => mergeInto(`entries/${S.me}/months/${m}`, { month: m }, { entries: { [id]: e } }));
+  S.f.url = '';
+  if (m < addMonths(curMonth(), -1) && S.arch.loaded) { S.arch.loaded = false; loadArchive(); }
+  const who = target !== S.me ? ' для ' + nm(target) : '';
+  if (target !== S.me && S.f.ok) {
+    try {
+      await queue(() => mergeInto(`reviews/${S.me}/months/${m}~${S.me}`, { month: m }, { items: { [S.me + '~' + id]: { s: 'approved', r: '', at: stamp() } } }));
+      toast(`Записано й зараховано ${n} за ${dayTitle(day)}${who}.`, 'ok');
+    } catch { toast(`Записано ${n}${who}, але зарахувати не вдалося — зробіть це в «Перевірці».`, 'err'); }
+    return;
+  }
+  toast(`Записано ${n} за ${dayTitle(day)}${who}.${target === S.me ? ' Скиньте відео в групу — адмін перевірить.' : ''}`, 'ok');
+}
+async function saveEdit(k) {
+  const e = find(k);
+  if (!e || !canChange(e)) throw { msg: 'Цей запис уже не можна змінити.' };
+  const n = Number(S.ed.reps), err = repsErr(n) || urlErr(S.ed.url);
+  if (err) throw { msg: err };
+  const m = monthOf(e.day);
+  await queue(() => mergeInto(`entries/${S.me}/months/${m}`, { month: m }, { entries: { [e.id]: { reps: n, url: safeUrl(S.ed.url) } } }));
+  S.edit = null;
+  toast('Запис змінено.', 'ok');
+}
+async function delEntry(k) {
+  const e = find(k);
+  if (!e || !canChange(e)) throw { msg: 'Цей запис уже не можна видалити.' };
+  const m = monthOf(e.day);
+  await queue(() => mergeInto(`entries/${S.me}/months/${m}`, { month: m }, { entries: { [e.id]: { del: true } } }));
+  toast('Запис видалено.', 'ok');
+}
+async function review(k, s, reason) {
+  const e = find(k);
+  if (!e) throw { msg: 'Запис не знайдено.' };
+  if (!amAdmin()) throw { msg: 'Перевіряти можуть тільки адміни.' };
+  if (e.u === S.me) throw { msg: 'Свої записи перевіряє інший адмін.' };
+  const m = monthOf(e.day);
+  await queue(() => mergeInto(`reviews/${S.me}/months/${m}~${e.w}`, { month: m }, { items: { [k]: { s, r: s === 'rejected' ? String(reason || '').slice(0, 200) : '', at: stamp() } } }));
+  toast(s === 'approved' ? 'Зараховано.' : s === 'rejected' ? 'Відхилено.' : 'Повернуто в «чекає».', 'ok');
+}
+async function saveProfile() {
+  const name = cleanName(S.pf?.name), tz = S.pf?.tz;
+  if (!name) throw { msg: 'Вкажіть ім\'я.' };
+  if (!okTz(tz)) throw { msg: 'Невідомий часовий пояс.' };
+  await queue(() => retry(() => S.db.doc('members/' + S.me).update({ name, tz })));
+  S.pf = null;
+  toast('Профіль збережено.', 'ok');
+}
+async function cfgUpdate(patch) {
+  if (!S.owner || !S.config) throw { msg: 'Це може тільки власник.' };
+  await queue(() => retry(() => S.db.doc('config/app').update(patch)));
+}
+async function toggleAdmin(id) {
+  const admins = new Set(arrOf(cfg().admins)), on = !admins.has(id);
+  on ? admins.add(id) : admins.delete(id);
+  const patch = { admins: [...admins] };
+  if (!on) patch.adminUntil = { [id]: stamp() }; // перевірки, зроблені раніше, лишаються в силі
+  await cfgUpdate(patch);
+  toast(on ? `${nm(id)} тепер адмін.` : `${nm(id)} більше не адмін.`, 'ok');
+}
+async function toggleDisabled(id) {
+  const dis = new Set(arrOf(cfg().disabled)), on = !dis.has(id);
+  on ? dis.add(id) : dis.delete(id);
+  const patch = { disabled: [...dis] };
+  if (on && arrOf(cfg().admins).includes(id)) { patch.admins = arrOf(cfg().admins).filter(x => x !== id); patch.adminUntil = { [id]: stamp() }; }
+  await cfgUpdate(patch);
+  toast(on ? `${nm(id)} — вимкнено.` : `${nm(id)} — знову в рейтингу.`, 'ok');
+}
+async function addManual() {
+  if (!S.owner) throw { msg: 'Додавати учасників може тільки власник.' };
+  const name = cleanName(S.nn);
+  if (!name) throw { msg: 'Вкажіть ім\'я.' };
+  const id = 'm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  await queue(() => retry(() => S.db.doc('members/' + id).set({ name, tz: TZ0, joined: stamp(), manual: true })));
+  S.nn = '';
+  toast(`${name} — у списку. Підходи вносять адміни на вкладці «Внести».`, 'ok');
+}
+async function renameManual(id) {
+  const name = cleanName(S.rn);
+  if (!name) throw { msg: 'Вкажіть ім\'я.' };
+  await queue(() => retry(() => S.db.doc('members/' + id).update({ name })));
+  S.ren = null;
+  toast('Ім\'я змінено.', 'ok');
+}
+async function mergeMember(id) {
+  const to = S.mgTo;
+  if (!to || !S.members[to] || isManual(to)) throw { msg: 'Оберіть учасника.' };
+  await cfgUpdate({ alias: { [id]: to } });
+  S.mg = null;
+  toast(`Записи «${nm(id)}» тепер рахуються для ${nm(to)}.`, 'ok');
+}
+
+function csvText() {
+  const q = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
+  const rows = compute().sort((a, b) => a.day.localeCompare(b.day) || a.at.localeCompare(b.at))
+    .map(e => [e.day, nm(e.u), e.reps, ST[e.st], e.reason, e.url, e.at, e.by ? nm(e.by) : '', e.w !== e.u ? nm(e.w) : ''].map(q).join(','));
+  return '﻿' + [['Дата', 'Учасник', 'Повтори', 'Статус', 'Причина', 'Відео', 'Внесено', 'Перевірив', 'Вніс адмін'].map(q).join(','), ...rows].join('\n');
+}
+async function copyCsv() {
+  try { await navigator.clipboard.writeText(csvText()); toast('Скопійовано. Вставте в Google Таблиці чи Excel.', 'ok'); }
+  catch { toast('Браузер не дав скопіювати.', 'err'); }
+}
+async function exportCsv() {
+  try { await S.dl.save({ filename: `vidzhymannia-${curMonth()}.csv`, data: csvText() }); toast('Файл збережено.', 'ok'); }
+  catch (e) {
+    if (e?.code === 'declined') return;
+    toast(e?.code === 'host_unavailable' ? 'Тут файл не зберегти — скористайтеся «Копіювати» або відкрийте застосунок на комп\'ютері.' : 'Не вдалося зберегти файл — скористайтеся «Копіювати».', 'err');
+  }
+}
+
+// ───── Події ─────
+function setReps(n) {
+  S.f.reps = String(Math.max(0, Math.min(999, n))); S.f.err = '';
+  const el = $('#reps'); if (el) el.value = S.f.reps;
+  syncForm();
+}
+function syncForm() {
+  document.querySelectorAll('[data-act=quick]').forEach(c => c.classList.toggle('on', c.dataset.v === S.f.reps));
+  const er = $('#err'); if (er && !S.f.err) er.hidden = true;
+}
+const A = {
+  tab: b => { S.tab = b.dataset.tab; S.edit = S.sure = S.rej = S.ren = S.mg = S.pf = null; S.f.err = ''; render(true); window.scrollTo(0, 0); },
+  mon: b => { const cm = curMonth(); const m = addMonths(S.month && S.month < cm ? S.month : cm, +b.dataset.d); S.month = m > cm ? cm : m; render(true); },
+  step: b => setReps((Number(S.f.reps) || 0) + Number(b.dataset.d)),
+  quick: b => setReps(Number(b.dataset.v)),
+  day: b => { S.f.day = b.dataset.v === 'y' ? addDays(myToday(), -1) : myToday(); S.f.err = ''; render(true); },
+  save: () => act(saveEntry),
+  join: () => act(join),
+  setup: () => act(setup),
+  edit: b => { const e = find(b.dataset.k); if (!e) return; S.edit = e.key; S.sure = null; S.ed = { reps: String(e.reps), url: e.url }; render(true); },
+  edno: () => { S.edit = null; render(true); },
+  edgo: b => act(() => saveEdit(b.dataset.k)),
+  del: b => { const k = b.dataset.k; if (S.sure !== k) { S.sure = k; render(true); return; } S.sure = null; act(() => delEntry(k)); },
+  rv: b => { S.reviewDone = b.dataset.v === '1'; S.rej = null; render(true); },
+  ok: b => act(() => review(b.dataset.k, 'approved')),
+  undo: b => act(() => review(b.dataset.k, 'pending')),
+  rej: b => { S.rej = b.dataset.k; S.rr = ''; render(true); },
+  reason: b => { S.rr = b.dataset.v; render(true); },
+  rejgo: b => act(async () => { await review(b.dataset.k, 'rejected', S.rr.trim()); S.rej = null; }),
+  rejno: () => { S.rej = null; render(true); },
+  prof: () => act(saveProfile),
+  adm: b => act(() => toggleAdmin(b.dataset.id)),
+  dis: b => {
+    const id = b.dataset.id;
+    if (!disabled().has(id) && S.sure !== 'dis:' + id) { S.sure = 'dis:' + id; render(true); return; }
+    S.sure = null; act(() => toggleDisabled(id));
+  },
+  addm: () => act(addManual),
+  ren: b => { S.ren = b.dataset.id; S.rn = nm(b.dataset.id); S.mg = null; render(true); },
+  rengo: b => act(() => renameManual(b.dataset.id)),
+  mg: b => { S.mg = b.dataset.id; S.mgTo = ''; S.ren = null; render(true); },
+  mggo: b => act(() => mergeMember(b.dataset.id)),
+  unmerge: b => act(async () => { await cfgUpdate({ alias: { [b.dataset.id]: null } }); toast('Роз\'єднано.', 'ok'); }),
+  cancel: () => { S.ren = S.mg = null; render(true); },
+  csv: () => exportCsv(),
+  copy: () => copyCsv()
+};
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-act]');
+  if (!b || b.disabled || !A[b.dataset.act]) return;
+  ev.preventDefault();
+  A[b.dataset.act](b);
+});
+const SET = {
+  jn: v => { S.f.jn = v; }, url: v => { S.f.url = v; }, rr: v => { S.rr = v; }, nn: v => { S.nn = v; }, rn: v => { S.rn = v; },
+  'pf.name': v => { if (S.pf) S.pf.name = v; }, 'ed.url': v => { S.ed.url = v; }
+};
+document.addEventListener('input', ev => {
+  const t = ev.target, k = t.dataset?.f;
+  if (!k) return;
+  if (k === 'reps' || k === 'ed.reps') {
+    const c = t.value.replace(/\D/g, '').slice(0, 3);
+    if (c !== t.value) t.value = c;
+    if (k === 'ed.reps') { S.ed.reps = c; return; }
+    S.f.reps = c; S.f.err = ''; syncForm(); return;
+  }
+  if (SET[k]) SET[k](t.value);
+});
+document.addEventListener('change', ev => {
+  const t = ev.target, k = t.dataset?.f;
+  if (k === 'user') { S.f.user = t.value; render(true); }
+  else if (k === 'day' && t.value) { S.f.day = t.value; S.f.err = ''; render(true); }
+  else if (k === 'pf.tz' && S.pf) S.pf.tz = t.value;
+  else if (k === 'mgTo') S.mgTo = t.value;
+  else if (k === 'ok') S.f.ok = t.checked;
+  else if (k === 'pick') { S.pick = t.value || null; lsSet('pick', S.pick); render(true); }
+});
+
+// ───── Підписки на спільні дані ─────
+const subs = new Map();
+function onErr(e) { if (e?.code === 'revoked') { S.revoked = true; schedule(); } else console.warn('db', e?.code, e?.message); }
+function docsMap(q) { const m = {}; for (const d of q.docs) { const v = d.data(); if (v && isMonth(v.month)) m[d.id] = v; } return m; }
+function sub(key, make) { if (subs.has(key) || subs.size >= 60) return; try { subs.set(key, make()); } catch (e) { console.warn(e); } }
+function syncSubs() {
+  if (!S.db) return;
+  const from = addMonths(curMonth(), -1), rv = new Set(reviewers());
+  for (const id of realIds()) if (okId(id)) sub('e:' + id, () => S.db.collection(`entries/${id}/months`).where('month', '>=', from).onSnapshot(q => { S.live.e[id] = docsMap(q); schedule(); }, onErr));
+  for (const id of rv) sub('r:' + id, () => S.db.collection(`reviews/${id}/months`).where('month', '>=', from).onSnapshot(q => { S.live.r[id] = docsMap(q); schedule(); }, onErr));
+  for (const k of [...subs.keys()]) if (k.startsWith('r:') && !rv.has(k.slice(2))) { subs.get(k)(); subs.delete(k); delete S.live.r[k.slice(2)]; }
+}
+async function loadArchive() {
+  if (!S.db || !S.membersFresh || S.arch.loaded || S.arch.loading || Date.now() - S.arch.failed < 60000) return;
+  S.arch.loading = true; schedule();
+  try {
+    const jobs = [...realIds().filter(okId).map(id => ['e', 'entries', id]), ...reviewers().map(id => ['r', 'reviews', id])];
+    const got = { e: {}, r: {} };
+    for (let i = 0; i < jobs.length; i += 4)
+      await Promise.all(jobs.slice(i, i + 4).map(async ([k, col, id]) => { got[k][id] = docsMap(await retry(() => S.db.collection(`${col}/${id}/months`).get())); }));
+    S.arch.e = got.e; S.arch.r = got.r; S.arch.loaded = true;
+  } catch { S.arch.failed = Date.now(); toast('Не вдалося завантажити архів. Спробуємо пізніше.', 'err'); }
+  finally { S.arch.loading = false; schedule(); }
+}
+
+async function init() {
+  render();
+  const slowT = setTimeout(() => { S.slow = true; schedule(); }, 10000);
+  const c = window.claude;
+  if (!c || typeof c.use !== 'function') { S.phase = 'nodb'; clearTimeout(slowT); render(); return; }
+  const [db, user] = await Promise.all([c.use('db'), c.use('user')]);
+  if (user) {
+    const me = await user.me();
+    S.me = okId(me?.id) ? me.id : null; S.owner = !!me?.isOwner;
+    S.canWrite = await user.can('data.write');
+  }
+  if (!db) { S.phase = 'nodb'; clearTimeout(slowT); render(); return; }
+  S.db = db; S.phase = 'ready';
+  db.doc('config/app').onSnapshot(s => { if (s.exists) S.config = s.data(); else if (!s.metadata.fromCache) S.config = null; syncSubs(); schedule(); }, onErr);
+  db.collection('members').onSnapshot(q => {
+    const m = {};
+    for (const d of q.docs) { const v = d.data(); if (v && okId(d.id)) m[d.id] = v; }
+    S.members = m;
+    if (!q.metadata.fromCache) { S.membersFresh = true; S.slow = false; clearTimeout(slowT); }
+    syncSubs(); schedule();
+  }, e => { onErr(e); S.membersErr = true; clearTimeout(slowT); schedule(); });
+  c.use('downloads').then(d => { S.dl = d; schedule(); });
+  S.lastToday = myToday();
+  setInterval(() => { const t = myToday(); if (t !== S.lastToday) { S.lastToday = t; syncSubs(); schedule(); } }, 60000);
+  render();
+}
+init();
+}
+</script>
+</body>
+</html>
